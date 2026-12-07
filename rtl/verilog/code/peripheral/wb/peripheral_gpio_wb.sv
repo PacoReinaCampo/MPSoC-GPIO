@@ -205,7 +205,7 @@ module peripheral_gpio_wb #(
   wire [GPIO_WIDTH-1:0] rgpio_nec;  // No register
 `endif
 
-  reg  [   GPIO_WIDTH-1:0] ext_pad_s;
+  wire [   GPIO_WIDTH-1:0] ext_pad_s;
 
   // Internal wires & regs
   wire                     rgpio_out_sel;  // RGPIO_OUT select
@@ -235,7 +235,7 @@ module peripheral_gpio_wb #(
   reg  [   GPIO_WIDTH-1:0] ext_pad_sync;
 
   // GPIO Outputs
-  reg  [   GPIO_WIDTH-1:0] ext_pad_g;
+  wire [   GPIO_WIDTH-1:0] ext_pad_g;
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
@@ -568,8 +568,8 @@ module peripheral_gpio_wb #(
           sync         <= ext_pad_i;
           ext_pad_sync <= sync;
         end
-        ext_pad_s = ext_pad_sync;
       end  // if (REGISTER_GPIO_INPUTS=="ENABLED")
+      assign ext_pad_s = ext_pad_sync;
     end else begin
       // Pass straight through
       assign ext_pad_s = ext_pad_i;
@@ -692,15 +692,19 @@ module peripheral_gpio_wb #(
 
   // Optional registration of GPIO outputs
   generate
-    if (REGISTER_GPIO_OUTPUTS == "ENABLED") begin
+    if (REGISTER_GPIO_OUTPUTS == "ENABLED") begin : gen_reg_out
+      reg [GPIO_WIDTH-1:0] ext_pad_reg;
       always @(posedge wb_clk_i or posedge wb_rst_i) begin
         if (wb_rst_i) begin
-          ext_pad_g <= {GPIO_WIDTH{1'b0}};
+          ext_pad_reg <= {GPIO_WIDTH{1'b0}};
         end else begin
-          ext_pad_g <= out_pad;
+          ext_pad_reg <= out_pad;
         end
       end
-    end else assign ext_pad_g = out_pad;
+      assign ext_pad_g = ext_pad_reg;
+    end else begin : gen_comb_out
+      assign ext_pad_g = out_pad;
+    end
   endgenerate
 
   assign ext_pad_o = ext_pad_g;

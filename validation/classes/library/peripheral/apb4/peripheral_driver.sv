@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-GPIO Verification                                       //
+//              Classes PERIPHERAL Driver Class               //
+//              AMBA4 APB-Lite Bus Interface                  //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -37,82 +38,38 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-import peripheral_axi4_pkg::*;
-
 class peripheral_driver;
-  // Interface instantiation
   virtual peripheral_design_if vif;
+  mailbox #(peripheral_transaction) generator_to_driver;
 
-  mailbox generator_to_driver;
-
-  // Transaction method instantiation
-  peripheral_transaction transaction;
-
-  // Constructor
-  function new(mailbox generator_to_driver, virtual peripheral_design_if vif);
+  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
     this.generator_to_driver = generator_to_driver;
-
     this.vif = vif;
   endfunction
 
-  task run;
+  task run();
+    peripheral_transaction tr;
     forever begin
-      // Driver to the DUT      
-      generator_to_driver.get(transaction);
+      generator_to_driver.get(tr);
+      // APB4 Setup Phase
+      @(negedge vif.pclk);
+      vif.psel    = 1'b1;
+      vif.penable = 1'b0;
+      vif.paddr   = tr.addr;
+      vif.pwrite  = tr.is_write;
+      vif.pstrb   = tr.is_write ? tr.strb : 4'b0000;
+      vif.pwdata  = tr.wdata;
+      @(posedge vif.pclk);
 
-      // Operate in a synchronous manner
-      @(posedge vif.aclk);
-
-      // Address Phase
-      vif.awid    <= 0;
-      vif.awadr   <= AXI_ADDRESS_TEST;
-      vif.awvalid <= 1;
-      vif.awlen   <= AXI_BURST_LENGTH_1;
-      vif.awsize  <= AXI_BURST_SIZE_WORD;
-      vif.awburst <= AXI_BURST_TYPE_FIXED;
-      vif.awlock  <= AXI_LOCK_NORMAL;
-      vif.awcache <= 0;
-      vif.awprot  <= AXI_PROTECTION_NORMAL;
-      @(posedge vif.awready);
-
-      // Data Phase
-      vif.awvalid <= 0;
-      vif.awadr   <= 'bX;
-      vif.wid     <= 0;
-      vif.wvalid  <= 1;
-      vif.wrdata  <= transaction.wrdata;
-      vif.wstrb   <= 4'hF;
-      vif.wlast   <= 1;
-      @(posedge vif.wready);
-
-      // Response Phase
-      vif.wid    <= 0;
-      vif.wvalid <= 0;
-      vif.wrdata <= 'bX;
-      vif.wstrb  <= 0;
-      vif.wlast  <= 0;
-
-      // Address Phase
-      vif.arid    <= 0;
-      vif.araddr  <= AXI_ADDRESS_TEST;
-      vif.arvalid <= 1;
-      vif.arlen   <= AXI_BURST_LENGTH_1;
-      vif.arsize  <= AXI_BURST_SIZE_WORD;
-      vif.arlock  <= AXI_LOCK_NORMAL;
-      vif.arcache <= 0;
-      vif.arprot  <= AXI_PROTECTION_NORMAL;
-      vif.rready  <= 0;
-      @(posedge vif.arready);
-
-      // Data Phase
-      vif.arvalid <= 0;
-      vif.rready  <= 1;
-      @(posedge vif.rvalid);
-
-      vif.rready <= 0;
-      @(negedge vif.rvalid);
-
-      vif.araddr <= 'bx;
+      // APB4 Access Phase
+      @(negedge vif.pclk);
+      vif.penable = 1'b1;
+      @(posedge vif.pclk);
+      while (!vif.pready) @(posedge vif.pclk);
+      @(negedge vif.pclk);
+      vif.psel    = 1'b0;
+      vif.penable = 1'b0;
+      vif.pwrite  = 1'b0;
     end
   endtask
 endclass

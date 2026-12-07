@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-GPIO Verification                                       //
+//              UVM PERIPHERAL Sequence Class                 //
+//              AMBA4 AXI4 Bus Interface                      //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,20 +39,44 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_item);
-  // Sequence Item method instantiation
-  peripheral_uvm_sequence_item req;
-
-  // Utility declaration
   `uvm_object_utils(peripheral_uvm_sequence)
+  int count;
 
-  // Constructor
-  function new(string name = "sequence");
+  function new(string name = "peripheral_uvm_sequence");
     super.new(name);
+    count = 8;
   endfunction
 
-  // Sequence body
   task body();
-    `uvm_info(get_type_name(), "Base Sequence: Inside Body", UVM_LOW);
-    `uvm_do(req);
+    peripheral_uvm_sequence_item tr;
+    logic [31:0] rw_addrs [0:6] = '{ 32'h0000_0000, 32'h0000_0004, 32'h0000_0008, 32'h0000_0010, 32'h0000_0014, 32'h0000_0018, 32'h0000_0020 };
+    logic [31:0] target;
+
+    for (int i = 0; i < count; i++) begin
+      target = rw_addrs[i % 7];
+      tr = peripheral_uvm_sequence_item::type_id::create($sformatf("wr_%0d", i));
+      start_item(tr);
+      tr.is_write = 1'b1;
+      tr.addr     = target;
+      tr.strb     = (i % 3 == 0) ? 4'b1111 : ((i % 3 == 1) ? 4'b0101 : 4'b1100);
+      tr.wdata    = 32'h1357_2468 ^ (32'(i) * 32'h0101_0101);
+      finish_item(tr);
+
+      tr = peripheral_uvm_sequence_item::type_id::create($sformatf("rd_%0d", i));
+      start_item(tr);
+      tr.is_write = 1'b0;
+      tr.addr     = target;
+      tr.strb     = 4'b1111;
+      tr.wdata    = '0;
+      finish_item(tr);
+    end
+
+    tr = peripheral_uvm_sequence_item::type_id::create("corner_tr");
+    start_item(tr);
+    tr.is_write = 1'b0;
+    tr.addr     = 32'h0000_0400;
+    tr.strb     = 4'b1111;
+    tr.wdata    = '0;
+    finish_item(tr);
   endtask
 endclass

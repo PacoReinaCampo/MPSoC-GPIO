@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-GPIO Verification                                       //
+//              Classes PERIPHERAL GPIO Testbench             //
+//              BackBone Bus Interface                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -37,82 +38,58 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-`include "peripheral_interface.sv"
-`include "peripheral_test.sv"
+`include "peripheral_model.sv"
 
-import peripheral_axi4_pkg::*;
+import peripheral_bb_pkg::*;
 
 module peripheral_testbench;
-  bit aclk;
+  bit mclk;
+  always #5 mclk = ~mclk;
 
-  // Clock declaration
-  always #1 aclk = ~aclk;
+  peripheral_design_if vif (mclk);
 
-  initial begin
-    aclk = 0;
-  end
-
-  // Interface instantiation
-  peripheral_design_if vif (aclk);
-
-  // DUT instantiation
   peripheral_design dut (
-    // Global Signals
-    .aclk   (vif.aclk),
-    .aresetn(vif.aresetn),
-
-    // Write Address Channel
-    .awid   (vif.awid),
-    .awadr  (vif.awadr),
-    .awlen  (vif.awlen),
-    .awsize (vif.awsize),
-    .awburst(vif.awburst),
-    .awlock (vif.awlock),
-    .awcache(vif.awcache),
-    .awprot (vif.awprot),
-    .awvalid(vif.awvalid),
-    .awready(vif.awready),
-
-    // Write Data Channel
-    .wid   (vif.wid),
-    .wrdata(vif.wrdata),
-    .wstrb (vif.wstrb),
-    .wlast (vif.wlast),
-    .wvalid(vif.wvalid),
-    .wready(vif.wready),
-
-    // Write Response Channel
-    .bid   (vif.bid),
-    .bresp (vif.bresp),
-    .bvalid(vif.bvalid),
-    .bready(vif.bready),
-
-    // Read Address Channel
-    .arid   (vif.arid),
-    .araddr (vif.araddr),
-    .arlen  (vif.arlen),
-    .arsize (vif.arsize),
-    .arlock (vif.arlock),
-    .arcache(vif.arcache),
-    .arprot (vif.arprot),
-    .arvalid(vif.arvalid),
-    .arready(vif.arready),
-
-    // Read Data Channel
-    .rid   (vif.rid),
-    .rdata (vif.rdata),
-    .rresp (vif.rresp),
-    .rlast (vif.rlast),
-    .rvalid(vif.rvalid),
-    .rready(vif.rready)
+    .mclk       (vif.mclk),
+    .puc_rst    (vif.puc_rst),
+    .per_addr   (vif.per_addr),
+    .per_din    (vif.per_din),
+    .per_en     (vif.per_en),
+    .per_we     (vif.per_we),
+    .per_dout   (vif.per_dout),
+    .p1_din     (vif.p1_din),
+    .p2_din     (vif.p2_din),
+    .p3_din     (vif.p3_din),
+    .p4_din     (vif.p4_din),
+    .p5_din     (vif.p5_din),
+    .p6_din     (vif.p6_din),
+    .p1_dout    (vif.p1_dout),
+    .p1_dout_en (vif.p1_dout_en),
+    .p1_sel     (vif.p1_sel),
+    .p2_dout    (vif.p2_dout),
+    .p2_dout_en (vif.p2_dout_en),
+    .p2_sel     (vif.p2_sel),
+    .p3_dout    (vif.p3_dout),
+    .p3_dout_en (vif.p3_dout_en),
+    .p3_sel     (vif.p3_sel),
+    .p4_dout    (vif.p4_dout),
+    .p4_dout_en (vif.p4_dout_en),
+    .p4_sel     (vif.p4_sel),
+    .p5_dout    (vif.p5_dout),
+    .p5_dout_en (vif.p5_dout_en),
+    .p5_sel     (vif.p5_sel),
+    .p6_dout    (vif.p6_dout),
+    .p6_dout_en (vif.p6_dout_en),
+    .p6_sel     (vif.p6_sel),
+    .p1dir      (vif.p1dir),
+    .p1ifg      (vif.p1ifg),
+    .irq_port1  (vif.irq_port1),
+    .irq_port2  (vif.irq_port2)
   );
 
-  // Calling TestCase
   peripheral_test t1 (vif);
 
   initial begin
-    // Enable wave dump
     $dumpfile("dump.vcd");
-    $dumpvars(0);
+    $dumpvars(0, peripheral_testbench);
   end
 endmodule

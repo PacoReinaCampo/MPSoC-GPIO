@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-GPIO Verification                                       //
+//              Classes PERIPHERAL GPIO Interface             //
+//              BackBone Bus Interface                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,59 +39,40 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 interface peripheral_design_if (
-  input logic aclk
+  input logic mclk
 );
-
-  // Global Signals
-  logic        aresetn; // Active LOW
-
-  // Write Address Channel
-  logic [ 3:0] awid;     // Address Write ID
-  logic [31:0] awadr;    // Write Address
-  logic [ 3:0] awlen;    // Burst Length
-  logic [ 2:0] awsize;   // Burst Size
-  logic [ 1:0] awburst;  // Burst Type
-  logic [ 1:0] awlock;   // Lock Type
-  logic [ 3:0] awcache;  // Cache Type
-  logic [ 2:0] awprot;   // Protection Type
-  logic        awvalid;  // Write Address Valid
-  logic        awready;  // Write Address Ready
-
-  // Write Data Channel
-  logic [ 3:0] wid;     // Write ID
-  logic [31:0] wrdata;  // Write Data
-  logic [ 3:0] wstrb;   // Write Strobes
-  logic        wlast;   // Write Last
-  logic        wvalid;  // Write Valid
-  logic        wready;  // Write Ready
-
-  // Write Response CHannel
-  logic [3:0] bid;     // Response ID
-  logic [1:0] bresp;   // Write Response
-  logic       bvalid;  // Write Response Valid
-  logic       bready;  // Response Ready
-
-  // Read Address Channel
-  logic [ 3:0] arid;     // Read Address ID
-  logic [31:0] araddr;   // Read Address
-  logic [ 3:0] arlen;    // Burst Length
-  logic [ 2:0] arsize;   // Burst Size
-  logic [ 1:0] arlock;   // Lock Type
-  logic [ 3:0] arcache;  // Cache Type
-  logic [ 2:0] arprot;   // Protection Type
-  logic        arvalid;  // Read Address Valid
-  logic        arready;  // Read Address Ready
-
-  // Read Data Channel
-  logic [ 3:0] rid;     // Read ID
-  logic [31:0] rdata;   // Read Data
-  logic [ 1:0] rresp;   // Read Response
-  logic        rlast;   // Read Last
-  logic        rvalid;  // Read Valid
-  logic        rready;  // Read Ready
-
-  // clocking driver_cb @(posedge CLK);
-  //   default input #1 output #1;
-  // endclocking
-
+  logic        puc_rst;
+  logic [13:0] per_addr;
+  logic [15:0] per_din;
+  logic        per_en;
+  logic [ 1:0] per_we;
+  logic [15:0] per_dout;
+  logic [ 7:0] p1_din;
+  logic [ 7:0] p2_din;
+  logic [ 7:0] p3_din;
+  logic [ 7:0] p4_din;
+  logic [ 7:0] p5_din;
+  logic [ 7:0] p6_din;
+  logic [ 7:0] p1_dout;
+  logic [ 7:0] p1_dout_en;
+  logic [ 7:0] p1_sel;
+  logic [ 7:0] p2_dout;
+  logic [ 7:0] p2_dout_en;
+  logic [ 7:0] p2_sel;
+  logic [ 7:0] p3_dout;
+  logic [ 7:0] p3_dout_en;
+  logic [ 7:0] p3_sel;
+  logic [ 7:0] p4_dout;
+  logic [ 7:0] p4_dout_en;
+  logic [ 7:0] p4_sel;
+  logic [ 7:0] p5_dout;
+  logic [ 7:0] p5_dout_en;
+  logic [ 7:0] p5_sel;
+  logic [ 7:0] p6_dout;
+  logic [ 7:0] p6_dout_en;
+  logic [ 7:0] p6_sel;
+  logic [ 7:0] p1dir;
+  logic [ 7:0] p1ifg;
+  logic        irq_port1;
+  logic        irq_port2;
 endinterface

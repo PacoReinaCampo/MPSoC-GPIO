@@ -42,10 +42,10 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
 ../../../../../../../rtl/vhdl/code/pkg/peripheral/axi4/peripheral_axi4_pkg.vhd
+../../../../../../../rtl/vhdl/code/peripheral/axi4/peripheral_gpio_axi4.vhd
+../../../../../../../verification/procedures/application/peripheral/axi4/peripheral_design.vhd
 
-../../../../../../../rtl/vhdl/code/peripheral/axi4/peripheral_apb2axi.vhd
-../../../../../../../rtl/vhdl/code/peripheral/axi4/peripheral_gpio_apb4.vhd
+../../../../../../../verification/procedures/library/peripheral/axi4/peripheral_model.vhd
 
-../../../../../../../verification/procedures/library/peripheral/axi4/peripheral_gpio_testbench.vhd
+../../../../../../../verification/procedures/library/peripheral/axi4/peripheral_testbench.vhd

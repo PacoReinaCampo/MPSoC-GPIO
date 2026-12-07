@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-GPIO Verification                                       //
+//              Classes PERIPHERAL Scoreboard Class           //
+//              AMBA4 APB-Lite Bus Interface                  //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,31 +39,49 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_scoreboard;
+  mailbox #(peripheral_transaction) monitor_to_scoreboard;
+  logic [31:0] golden [0:8];
   int compare_cnt;
+  int errors;
 
-  mailbox monitor_to_scoreboard;
-
-  // Constructor
-  function new(mailbox monitor_to_scoreboard);
+  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
+    this.compare_cnt = 0;
+    this.errors      = 0;
+    for (int i = 0; i < 9; i++) golden[i] = '0;
   endfunction
 
-  task run;
+  task run();
+    peripheral_transaction tr;
+    string msg;
     forever begin
-      // Transaction method instantiation
-      peripheral_transaction transaction;
-
-      // Create transaction method
-      transaction = new();
-
-      monitor_to_scoreboard.get(transaction);
-
-      if (transaction.rdata !== transaction.wrdata) begin
-        $display("Dis-Matched: Read = 0x%04x; Expected = 0x%04x", transaction.rdata, transaction.wrdata);
-      end else begin
-        $display("Matched: Read = 0x%04x; Expected = 0x%04x", transaction.rdata, transaction.wrdata);
+      monitor_to_scoreboard.get(tr);
+      begin
+        bit oob;
+        logic [3:0] idx;
+        oob = (tr.addr > 32'd8);
+        idx = tr.addr[3:0];
+        if (tr.err !== 1'b0) begin
+          msg = $sformatf("APB4 GPIO unexpected pslverr at %h", tr.addr);
+          errors++;
+          $error("%s", msg);
+        end else if (tr.is_write) begin
+          if (!oob) begin
+            for (int b = 0; b < 4; b++) begin
+              if (tr.strb[b]) golden[idx][8*b +: 8] = tr.wdata[8*b +: 8];
+            end
+          end
+        end else begin
+          logic [31:0] exp_d;
+          exp_d = oob ? 32'h0 : golden[idx];
+          if (tr.rdata !== exp_d) begin
+            msg = $sformatf("APB4 GPIO read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, exp_d);
+            errors++;
+            $error("%s", msg);
+          end
+        end
+        compare_cnt++;
       end
-      compare_cnt++;
     end
   endtask
 endclass

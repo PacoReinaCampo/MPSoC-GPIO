@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-GPIO Verification                                       //
+//              Classes PERIPHERAL Scoreboard Class           //
+//              BackBone Bus Interface                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,31 +39,45 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_scoreboard;
+  mailbox #(peripheral_transaction) monitor_to_scoreboard;
+  logic [15:0] golden [0:63];
   int compare_cnt;
+  int errors;
 
-  mailbox monitor_to_scoreboard;
-
-  // Constructor
-  function new(mailbox monitor_to_scoreboard);
+  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
+    this.compare_cnt = 0;
+    this.errors      = 0;
+    for (int i = 0; i < 64; i++) golden[i] = '0;
   endfunction
 
-  task run;
+  task run();
+    peripheral_transaction tr;
+    string msg;
     forever begin
-      // Transaction method instantiation
-      peripheral_transaction transaction;
-
-      // Create transaction method
-      transaction = new();
-
-      monitor_to_scoreboard.get(transaction);
-
-      if (transaction.rdata !== transaction.wrdata) begin
-        $display("Dis-Matched: Read = 0x%04x; Expected = 0x%04x", transaction.rdata, transaction.wrdata);
-      end else begin
-        $display("Matched: Read = 0x%04x; Expected = 0x%04x", transaction.rdata, transaction.wrdata);
+      monitor_to_scoreboard.get(tr);
+      begin
+        bit valid_a;
+        logic [5:0] idx;
+        valid_a = (tr.addr == 14'h0011 || tr.addr == 14'h0012 || tr.addr == 14'h000D ||
+                   tr.addr == 14'h000F || tr.addr == 14'h0019 || tr.addr == 14'h001B);
+        idx = tr.addr[5:0];
+        if (tr.is_write) begin
+          if (valid_a) begin
+            if (tr.strb[0]) golden[idx][ 7:0] = tr.wdata[ 7:0];
+            if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
+          end
+        end else begin
+          logic [15:0] exp_d;
+          exp_d = valid_a ? golden[idx] : 16'h0000;
+          if (tr.rdata !== exp_d) begin
+            msg = $sformatf("BB GPIO read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, exp_d);
+            errors++;
+            $error("%s", msg);
+          end
+        end
+        compare_cnt++;
       end
-      compare_cnt++;
     end
   endtask
 endclass

@@ -14,8 +14,7 @@
 --              AMBA4 APB-Lite Bus Interface                                  --
 --                                                                            --
 --------------------------------------------------------------------------------
-
--- Copyright (c) 2018-2019 by the author(s)
+-- Copyright (c) 2018-2025 by the author(s)
 --
 -- Permission is hereby granted, free of charge, to any person obtaining a copy
 -- of this software and associated documentation files (the "Software"), to deal
@@ -45,27 +44,28 @@ use ieee.numeric_std.all;
 
 entity peripheral_gpio_apb4 is
   generic (
-    PADDR_SIZE : integer := 64;
-    PDATA_SIZE : integer := 64
-    );
+    PDATA_SIZE : integer := 8;  -- must be a multiple of 8
+    PADDR_SIZE : integer := 4
+  );
   port (
-    PRESETn : in std_logic;
-    PCLK    : in std_logic;
-
+    PRESETn : in  std_logic;
+    PCLK    : in  std_logic;
     PSEL    : in  std_logic;
     PENABLE : in  std_logic;
-    PWRITE  : in  std_logic;
-    PSTRB   : in  std_logic;
     PADDR   : in  std_logic_vector(PADDR_SIZE-1 downto 0);
+    PWRITE  : in  std_logic;
+    PSTRB   : in  std_logic_vector(PDATA_SIZE/8-1 downto 0);
     PWDATA  : in  std_logic_vector(PDATA_SIZE-1 downto 0);
     PRDATA  : out std_logic_vector(PDATA_SIZE-1 downto 0);
     PREADY  : out std_logic;
     PSLVERR : out std_logic;
 
+    irq_o   : out std_logic;
+
     gpio_i  : in  std_logic_vector(PDATA_SIZE-1 downto 0);
     gpio_o  : out std_logic_vector(PDATA_SIZE-1 downto 0);
     gpio_oe : out std_logic_vector(PDATA_SIZE-1 downto 0)
-    );
+  );
 end peripheral_gpio_apb4;
 
 architecture rtl of peripheral_gpio_apb4 is
@@ -73,208 +73,254 @@ architecture rtl of peripheral_gpio_apb4 is
   -- Constants
   ------------------------------------------------------------------------------
 
-  -- Interrupt-on-change
-  constant MODE      : std_logic_vector(63 downto 0) := X"0000000000000000";
-  constant DIRECTION : std_logic_vector(63 downto 0) := X"0000000000000001";
-  constant OUTPUTS   : std_logic_vector(63 downto 0) := X"0000000000000002";
-  constant INPUTS    : std_logic_vector(63 downto 0) := X"0000000000000003";
-  constant IOC       : std_logic_vector(63 downto 0) := X"0000000000000004";
-  constant IPENDING  : std_logic_vector(63 downto 0) := X"0000000000000005";  -- Interrupt-pending
+  constant MODE      : std_logic_vector(PADDR_SIZE-1 downto 0) := std_logic_vector(to_unsigned(0, PADDR_SIZE));
+  constant DIRECTION : std_logic_vector(PADDR_SIZE-1 downto 0) := std_logic_vector(to_unsigned(1, PADDR_SIZE));
+  constant OUTPUT    : std_logic_vector(PADDR_SIZE-1 downto 0) := std_logic_vector(to_unsigned(2, PADDR_SIZE));
+  constant INPUT     : std_logic_vector(PADDR_SIZE-1 downto 0) := std_logic_vector(to_unsigned(3, PADDR_SIZE));
+  constant TR_TYPE   : std_logic_vector(PADDR_SIZE-1 downto 0) := std_logic_vector(to_unsigned(4, PADDR_SIZE));
+  constant TR_LVL0   : std_logic_vector(PADDR_SIZE-1 downto 0) := std_logic_vector(to_unsigned(5, PADDR_SIZE));
+  constant TR_LVL1   : std_logic_vector(PADDR_SIZE-1 downto 0) := std_logic_vector(to_unsigned(6, PADDR_SIZE));
+  constant TR_STAT   : std_logic_vector(PADDR_SIZE-1 downto 0) := std_logic_vector(to_unsigned(7, PADDR_SIZE));
+  constant IRQ_ENA   : std_logic_vector(PADDR_SIZE-1 downto 0) := std_logic_vector(to_unsigned(8, PADDR_SIZE));
 
-  -- number of synchronisation flipflop stages on GPIO inputs
-  constant INPUT_STAGES : integer := 3;
+  constant INPUT_STAGES : integer := 2;
+  constant STRB_SIZE    : integer := PDATA_SIZE / 8;
+
+  type input_stage_t is array (0 to INPUT_STAGES-1) of std_logic_vector(PDATA_SIZE-1 downto 0);
 
   ------------------------------------------------------------------------------
-  -- Variables
+  -- Signals
   ------------------------------------------------------------------------------
 
-  -- Control registers
-  signal mode_reg : std_logic_vector(PDATA_SIZE-1 downto 0);
-  signal dir_reg  : std_logic_vector(PDATA_SIZE-1 downto 0);
-  signal out_reg  : std_logic_vector(PDATA_SIZE-1 downto 0);
-  signal in_reg   : std_logic_vector(PDATA_SIZE-1 downto 0);
+  signal mode_reg            : std_logic_vector(PDATA_SIZE-1 downto 0);
+  signal dir_reg             : std_logic_vector(PDATA_SIZE-1 downto 0);
+  signal out_reg             : std_logic_vector(PDATA_SIZE-1 downto 0);
+  signal in_reg              : std_logic_vector(PDATA_SIZE-1 downto 0);
+  signal tr_type_reg         : std_logic_vector(PDATA_SIZE-1 downto 0);
+  signal tr_lvl0_reg         : std_logic_vector(PDATA_SIZE-1 downto 0);
+  signal tr_lvl1_reg         : std_logic_vector(PDATA_SIZE-1 downto 0);
+  signal tr_stat_reg         : std_logic_vector(PDATA_SIZE-1 downto 0);
+  signal irq_ena_reg         : std_logic_vector(PDATA_SIZE-1 downto 0);
 
-  -- Input register, to prevent metastability
-  signal input_regs : std_logic_vector(INPUT_STAGES*PDATA_SIZE-1 downto 0);
+  signal tr_in_dly_reg       : std_logic_vector(PDATA_SIZE-1 downto 0);
+  signal tr_rising_edge_reg  : std_logic_vector(PDATA_SIZE-1 downto 0);
+  signal tr_falling_edge_reg : std_logic_vector(PDATA_SIZE-1 downto 0);
+  signal tr_status           : std_logic_vector(PDATA_SIZE-1 downto 0);
+
+  signal input_regs          : input_stage_t;
 
   ------------------------------------------------------------------------------
   -- Functions
   ------------------------------------------------------------------------------
 
-  function to_stdlogic (
-    input : boolean
-    ) return std_logic is
-  begin
-    if input then
-      return('1');
-    else
-      return('0');
-    end if;
-  end function to_stdlogic;
-
-  -- Is this a valid write to address 0x...?
-  -- Take 'address' as an argument
   function is_write_to_adr (
-    PSEL_S    : std_logic;
-    PENABLE_S : std_logic;
-    PWRITE_S  : std_logic;
-    PADDR_S   : std_logic_vector(PADDR_SIZE-1 downto 0);
-    bits      : integer;
-    address   : std_logic_vector(PADDR_SIZE-1 downto 0)
-
-    ) return std_logic is
-    variable is_write : std_logic;
-    variable mask     : std_logic_vector(PADDR_SIZE-1 downto 0);
-
-    variable is_write_to_adr_return : std_logic;
+    sel_i       : std_logic;
+    ena_i       : std_logic;
+    wr_i        : std_logic;
+    cur_addr    : std_logic_vector(PADDR_SIZE-1 downto 0);
+    target_addr : std_logic_vector(PADDR_SIZE-1 downto 0)
+  ) return boolean is
   begin
-    -- only 'bits' LSBs should be '1'
-    is_write               := PSEL_S and PENABLE_S and PWRITE_S;
-    mask                   := std_logic_vector(to_unsigned(2**bits-1, PADDR_SIZE));
-    is_write_to_adr_return := is_write and to_stdlogic((PADDR_S and mask) = (address and mask));
-    return is_write_to_adr_return;
+    return (sel_i = '1' and ena_i = '1' and wr_i = '1' and cur_addr = target_addr);
   end function is_write_to_adr;
 
-  -- What data is written?
-  -- Handles PSTRB, takes previous register/data value as an argument
   function get_write_value (
-    PSTRB_S  : std_logic;
-    PWDATA_S : std_logic_vector(PDATA_SIZE-1 downto 0);
-    orig_val : std_logic_vector(PDATA_SIZE-1 downto 0)
-    ) return std_logic_vector is
-    variable get_write_value_return : std_logic_vector (PDATA_SIZE-1 downto 0);
+    orig_val : std_logic_vector(PDATA_SIZE-1 downto 0);
+    wdata_i  : std_logic_vector(PDATA_SIZE-1 downto 0);
+    strb_i   : std_logic_vector(STRB_SIZE-1 downto 0)
+  ) return std_logic_vector is
+    variable res : std_logic_vector(PDATA_SIZE-1 downto 0);
   begin
-    if (PSTRB_S = '1') then
-      get_write_value_return := PWDATA_S;
-    else
-      get_write_value_return := orig_val;
-    end if;
-    return get_write_value_return;
+    res := orig_val;
+    for idx in 0 to STRB_SIZE-1 loop
+      if strb_i(idx) = '1' then
+        res(idx*8+7 downto idx*8) := wdata_i(idx*8+7 downto idx*8);
+      end if;
+    end loop;
+    return res;
   end function get_write_value;
 
+  function get_clearonwrite_value (
+    orig_val : std_logic_vector(PDATA_SIZE-1 downto 0);
+    wdata_i  : std_logic_vector(PDATA_SIZE-1 downto 0);
+    strb_i   : std_logic_vector(STRB_SIZE-1 downto 0)
+  ) return std_logic_vector is
+    variable res : std_logic_vector(PDATA_SIZE-1 downto 0);
+  begin
+    res := orig_val;
+    for idx in 0 to STRB_SIZE-1 loop
+      if strb_i(idx) = '1' then
+        res(idx*8+7 downto idx*8) := orig_val(idx*8+7 downto idx*8) and not wdata_i(idx*8+7 downto idx*8);
+      end if;
+    end loop;
+    return res;
+  end function get_clearonwrite_value;
+
+  function or_reduce_slv (v : std_logic_vector) return std_logic is
+    variable r : std_logic := '0';
+  begin
+    for idx in v'range loop
+      r := r or v(idx);
+    end loop;
+    return r;
+  end function or_reduce_slv;
+
 begin
+
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
 
-  -- APB accesses
-
-  -- The core supports zero-wait state accesses on all transfers.
-  -- It is allowed to driver PREADY with a steady signal
-  PREADY  <= '1';                       -- always ready
-  PSLVERR <= '0';                       -- Never an error
+  PREADY  <= '1';
+  PSLVERR <= '0';
 
   -- APB Writes
-
-  -- APB write to Mode register
-  processing_0 : process (PCLK, PRESETn)
+  apb_writes_proc : process (PCLK, PRESETn)
   begin
-    if (PRESETn = '0') then
-      mode_reg <= (others => '0');
-    elsif (rising_edge(PCLK)) then
-      if (is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, 2, MODE) = '1') then
-        mode_reg <= get_write_value(PSTRB, PWDATA, mode_reg);
+    if PRESETn = '0' then
+      mode_reg    <= (others => '0');
+      dir_reg     <= (others => '0');
+      out_reg     <= (others => '0');
+      tr_type_reg <= (others => '0');
+      tr_lvl0_reg <= (others => '0');
+      tr_lvl1_reg <= (others => '0');
+      tr_stat_reg <= (others => '0');
+      irq_ena_reg <= (others => '0');
+    elsif rising_edge(PCLK) then
+      if is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, MODE) then
+        mode_reg <= get_write_value(mode_reg, PWDATA, PSTRB);
+      end if;
+      if is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, DIRECTION) then
+        dir_reg <= get_write_value(dir_reg, PWDATA, PSTRB);
+      end if;
+      if is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, OUTPUT) or
+         is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, INPUT) then
+        out_reg <= get_write_value(out_reg, PWDATA, PSTRB);
+      end if;
+      if is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, TR_TYPE) then
+        tr_type_reg <= get_write_value(tr_type_reg, PWDATA, PSTRB);
+      end if;
+      if is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, TR_LVL0) then
+        tr_lvl0_reg <= get_write_value(tr_lvl0_reg, PWDATA, PSTRB);
+      end if;
+      if is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, TR_LVL1) then
+        tr_lvl1_reg <= get_write_value(tr_lvl1_reg, PWDATA, PSTRB);
+      end if;
+      if is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, TR_STAT) then
+        tr_stat_reg <= get_clearonwrite_value(tr_stat_reg, PWDATA, PSTRB) or tr_status;
+      else
+        tr_stat_reg <= tr_stat_reg or tr_status;
+      end if;
+      if is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, IRQ_ENA) then
+        irq_ena_reg <= get_write_value(irq_ena_reg, PWDATA, PSTRB);
       end if;
     end if;
-  end process;
-
-  -- APB write to Direction register
-  processing_1 : process (PCLK, PRESETn)
-  begin
-    if (PRESETn = '0') then
-      dir_reg <= (others => '0');
-    elsif (rising_edge(PCLK)) then
-      if (is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, 2, DIRECTION) = '1') then
-        dir_reg <= get_write_value(PSTRB, PWDATA, dir_reg);
-      end if;
-    end if;
-  end process;
-
-  -- APB write to Output register
-  -- treat writes to Input register same
-  processing_2 : process (PCLK, PRESETn)
-  begin
-    if (PRESETn = '0') then
-      out_reg <= (others => '0');
-    elsif (rising_edge(PCLK)) then
-      if (is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, 2, OUTPUTS) = '1') or (is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, 2, INPUTS) = '1') then
-        out_reg <= get_write_value(PSTRB, PWDATA, out_reg);
-      end if;
-    end if;
-  end process;
+  end process apb_writes_proc;
 
   -- APB Reads
-  processing_3 : process (PCLK)
+  apb_reads_proc : process (PCLK, PRESETn)
   begin
-    if (rising_edge(PCLK)) then
-      case (PADDR) is
-        when MODE =>
+    if PRESETn = '0' then
+      PRDATA <= (others => '0');
+    elsif rising_edge(PCLK) then
+      if PSEL = '1' and PWRITE = '0' then
+        if PADDR = MODE then
           PRDATA <= mode_reg;
-        when DIRECTION =>
+        elsif PADDR = DIRECTION then
           PRDATA <= dir_reg;
-        when OUTPUTS =>
+        elsif PADDR = OUTPUT then
           PRDATA <= out_reg;
-        when INPUTS =>
+        elsif PADDR = INPUT then
           PRDATA <= in_reg;
-        when others =>
-          null;
-      end case;
-    end if;
-  end process;
-
-  -- Internals INPUT_STAGES*PDATA_SIZE
-  generating_0 : for n in 0 to INPUT_STAGES - 1 generate
-    processing_4 : process (PCLK)
-    begin
-      if (rising_edge(PCLK)) then
-        if (n = 0) then
-          input_regs((n+1)*PDATA_SIZE-1 downto n*PDATA_SIZE) <= gpio_i;
+        elsif PADDR = TR_TYPE then
+          PRDATA <= tr_type_reg;
+        elsif PADDR = TR_LVL0 then
+          PRDATA <= tr_lvl0_reg;
+        elsif PADDR = TR_LVL1 then
+          PRDATA <= tr_lvl1_reg;
+        elsif PADDR = TR_STAT then
+          PRDATA <= tr_stat_reg;
+        elsif PADDR = IRQ_ENA then
+          PRDATA <= irq_ena_reg;
         else
-          input_regs((n+1)*PDATA_SIZE-1 downto n*PDATA_SIZE) <= input_regs(n*PDATA_SIZE-1 downto (n-1)*PDATA_SIZE);
+          PRDATA <= (others => '0');
         end if;
       end if;
-    end process;
-  end generate;
-
-  processing_5 : process (PCLK)
-  begin
-    if (rising_edge(PCLK)) then
-      in_reg <= input_regs(INPUT_STAGES*PDATA_SIZE-1 downto (INPUT_STAGES-1)*PDATA_SIZE);
     end if;
-  end process;
+  end process apb_reads_proc;
 
-  -- mode
-  -- 0=push-pull    drive out_reg value onto transmitter input
-  -- 1=open-drain   always drive '0' onto transmitter
-
-  processing_6 : process (PCLK)
-    variable mode_out : std_logic_vector(PDATA_SIZE-1 downto 0);
+  -- Input synchroniser stages
+  input_sync_proc : process (PCLK, PRESETn)
   begin
-    if (rising_edge(PCLK)) then
-      if (mode_reg = (mode_reg'range => '1')) then
-        gpio_o <= (others => '0');
+    if PRESETn = '0' then
+      for n in 0 to INPUT_STAGES-1 loop
+        input_regs(n) <= (others => '0');
+      end loop;
+      in_reg <= (others => '0');
+    elsif rising_edge(PCLK) then
+      for n in 0 to INPUT_STAGES-1 loop
+        if n = 0 then
+          input_regs(n) <= gpio_i;
+        else
+          input_regs(n) <= input_regs(n-1);
+        end if;
+      end loop;
+      in_reg <= input_regs(INPUT_STAGES-1);
+    end if;
+  end process input_sync_proc;
+
+  -- Push-pull (mode=0) / Open-drain (mode=1) outputs and output enables
+  gpio_out_proc : process (PCLK, PRESETn)
+  begin
+    if PRESETn = '0' then
+      gpio_o  <= (others => '0');
+      gpio_oe <= (others => '0');
+    elsif rising_edge(PCLK) then
+      for n in 0 to PDATA_SIZE-1 loop
+        if mode_reg(n) = '1' then
+          gpio_o(n)  <= '0';
+          gpio_oe(n) <= dir_reg(n) and not out_reg(n);
+        else
+          gpio_o(n)  <= out_reg(n);
+          gpio_oe(n) <= dir_reg(n);
+        end if;
+      end loop;
+    end if;
+  end process gpio_out_proc;
+
+  -- Edge / Level trigger detection
+  edge_det_proc : process (PCLK, PRESETn)
+  begin
+    if PRESETn = '0' then
+      tr_in_dly_reg       <= (others => '0');
+      tr_rising_edge_reg  <= (others => '0');
+      tr_falling_edge_reg <= (others => '0');
+    elsif rising_edge(PCLK) then
+      tr_in_dly_reg       <= in_reg;
+      tr_rising_edge_reg  <= in_reg and not tr_in_dly_reg;
+      tr_falling_edge_reg <= tr_in_dly_reg and not in_reg;
+    end if;
+  end process edge_det_proc;
+
+  tr_status_proc : process (tr_type_reg, tr_lvl0_reg, tr_lvl1_reg, in_reg, tr_falling_edge_reg, tr_rising_edge_reg)
+  begin
+    for n in 0 to PDATA_SIZE-1 loop
+      if tr_type_reg(n) = '1' then
+        tr_status(n) <= (tr_lvl0_reg(n) and tr_falling_edge_reg(n)) or (tr_lvl1_reg(n) and tr_rising_edge_reg(n));
       else
-        gpio_o <= out_reg;
+        tr_status(n) <= (tr_lvl0_reg(n) and not in_reg(n)) or (tr_lvl1_reg(n) and in_reg(n));
       end if;
-    end if;
-  end process;
+    end loop;
+  end process tr_status_proc;
 
-  -- direction  mode          out_reg
-  -- 0=input                           disable transmitter-enable (output enable)
-  -- 1=output   0=push-pull            always enable transmitter
-  --            1=open-drain  1=Hi-Z   disable transmitter
-  --                          0=low    enable transmitter
-
-  processing_7 : process (PCLK)
-    variable mode_out : std_logic_vector(PDATA_SIZE-1 downto 0);
+  -- Interrupt output
+  irq_proc : process (PCLK, PRESETn)
   begin
-    if (rising_edge(PCLK)) then
-      gpio_oe <= dir_reg and not mode_out;
-      if (mode_reg = (mode_reg'range => '1')) then
-        mode_out := out_reg;
-      else
-        mode_out := (others => '0');
-      end if;
+    if PRESETn = '0' then
+      irq_o <= '0';
+    elsif rising_edge(PCLK) then
+      irq_o <= or_reduce_slv(irq_ena_reg and tr_stat_reg);
     end if;
-  end process;
+  end process irq_proc;
+
 end rtl;

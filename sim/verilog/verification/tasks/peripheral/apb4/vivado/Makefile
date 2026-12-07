@@ -48,8 +48,8 @@ build:
 	xvlog -prj system.prj
 
 simulate:
-	xelab peripheral_gpio_testbench
-	xsim -R peripheral_gpio_testbench
+	xelab peripheral_testbench
+	xsim -R peripheral_testbench
 
 clean:
 	rm -rf *.dir *.jou *.log *.pb *.vcd .Xil

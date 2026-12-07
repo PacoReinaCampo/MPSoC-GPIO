@@ -1,13 +1,30 @@
 code
+├── bfm
+│   ├── ahb4
+│   │   ├── peripheral_bfm_master_ahb4.vhd
+│   │   └── peripheral_bfm_slave_ahb4.vhd
+│   ├── apb4
+│   │   ├── peripheral_bfm_master_apb4.vhd
+│   │   └── peripheral_bfm_slave_apb4.vhd
+│   ├── axi4
+│   │   ├── peripheral_bfm_master_axi4.vhd
+│   │   └── peripheral_bfm_slave_axi4.vhd
+│   ├── bb
+│   │   ├── peripheral_bfm_master_bb.vhd
+│   │   └── peripheral_bfm_slave_bb.vhd
+│   ├── tl
+│   │   ├── peripheral_bfm_master_tl.vhd
+│   │   └── peripheral_bfm_slave_tl.vhd
+│   └── wb
+│       ├── peripheral_bfm_master_wb.vhd
+│       └── peripheral_bfm_slave_wb.vhd
 ├── peripheral
 │   ├── ahb4
-│   │   ├── peripheral_apb2ahb.vhd
-│   │   └── peripheral_gpio_apb4.vhd
+│   │   └── peripheral_gpio_ahb4.vhd
 │   ├── apb4
 │   │   └── peripheral_gpio_apb4.vhd
 │   ├── axi4
-│   │   ├── peripheral_apb2axi.vhd
-│   │   └── peripheral_gpio_apb4.vhd
+│   │   └── peripheral_gpio_axi4.vhd
 │   ├── bb
 │   │   └── peripheral_gpio_bb.vhd
 │   ├── tl
@@ -31,4 +48,4 @@ code
         └── wb
             └── peripheral_wb_pkg.vhd
 
-16 directories, 15 files
+23 directories, 25 files

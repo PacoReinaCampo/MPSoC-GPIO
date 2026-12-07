@@ -11,11 +11,10 @@
 --                                                                            --
 --              Peripheral-GPIO for MPSoC                                     --
 --              General Purpose Input Output for MPSoC                        --
---              BackBone Bus Interface                                       --
+--              BackBone Bus Interface                                        --
 --                                                                            --
 --------------------------------------------------------------------------------
-
--- Copyright (c) 2015-2016 by the author(s)
+-- Copyright (c) 2015-2025 by the author(s)
 --
 -- Permission is hereby granted, free of charge, to any person obtaining a copy
 -- of this software and associated documentation files (the "Software"), to deal
@@ -44,540 +43,480 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
-use work.vhdl_pkg.all;
-
 entity peripheral_gpio_bb is
+  generic (
+    P1_EN : std_logic := '1';  -- Enable Port 1
+    P2_EN : std_logic := '1';  -- Enable Port 2
+    P3_EN : std_logic := '1';  -- Enable Port 3
+    P4_EN : std_logic := '1';  -- Enable Port 4
+    P5_EN : std_logic := '1';  -- Enable Port 5
+    P6_EN : std_logic := '1'   -- Enable Port 6
+  );
   port (
-    p1_dout : out std_logic_vector (7 downto 0);
-    p2_dout : out std_logic_vector (7 downto 0);
-    p3_dout : out std_logic_vector (7 downto 0);
-    p4_dout : out std_logic_vector (7 downto 0);
-    p5_dout : out std_logic_vector (7 downto 0);
-    p6_dout : out std_logic_vector (7 downto 0);
+    -- OUTPUTs
+    irq_port1  : out std_logic;                     -- Port 1 interrupt
+    irq_port2  : out std_logic;                     -- Port 2 interrupt
+    p1_dout    : out std_logic_vector(7 downto 0);  -- Port 1 data output
+    p1_dout_en : out std_logic_vector(7 downto 0);  -- Port 1 data output enable
+    p1_sel     : out std_logic_vector(7 downto 0);  -- Port 1 function select
+    p2_dout    : out std_logic_vector(7 downto 0);  -- Port 2 data output
+    p2_dout_en : out std_logic_vector(7 downto 0);  -- Port 2 data output enable
+    p2_sel     : out std_logic_vector(7 downto 0);  -- Port 2 function select
+    p3_dout    : out std_logic_vector(7 downto 0);  -- Port 3 data output
+    p3_dout_en : out std_logic_vector(7 downto 0);  -- Port 3 data output enable
+    p3_sel     : out std_logic_vector(7 downto 0);  -- Port 3 function select
+    p4_dout    : out std_logic_vector(7 downto 0);  -- Port 4 data output
+    p4_dout_en : out std_logic_vector(7 downto 0);  -- Port 4 data output enable
+    p4_sel     : out std_logic_vector(7 downto 0);  -- Port 4 function select
+    p5_dout    : out std_logic_vector(7 downto 0);  -- Port 5 data output
+    p5_dout_en : out std_logic_vector(7 downto 0);  -- Port 5 data output enable
+    p5_sel     : out std_logic_vector(7 downto 0);  -- Port 5 function select
+    p6_dout    : out std_logic_vector(7 downto 0);  -- Port 6 data output
+    p6_dout_en : out std_logic_vector(7 downto 0);  -- Port 6 data output enable
+    p6_sel     : out std_logic_vector(7 downto 0);  -- Port 6 function select
+    per_dout   : out std_logic_vector(15 downto 0); -- Peripheral data output
+    p1dir      : out std_logic_vector(7 downto 0);
+    p1ifg      : out std_logic_vector(7 downto 0);
 
-    p1_dout_en : out std_logic_vector (7 downto 0);
-    p2_dout_en : out std_logic_vector (7 downto 0);
-    p3_dout_en : out std_logic_vector (7 downto 0);
-    p4_dout_en : out std_logic_vector (7 downto 0);
-    p5_dout_en : out std_logic_vector (7 downto 0);
-    p6_dout_en : out std_logic_vector (7 downto 0);
-
-    p1_sel : out std_logic_vector (7 downto 0);
-    p2_sel : out std_logic_vector (7 downto 0);
-    p3_sel : out std_logic_vector (7 downto 0);
-    p4_sel : out std_logic_vector (7 downto 0);
-    p5_sel : out std_logic_vector (7 downto 0);
-    p6_sel : out std_logic_vector (7 downto 0);
-
-    p1dir : out std_logic_vector (7 downto 0);
-    p1ifg : out std_logic_vector (7 downto 0);
-
-    p1_din : in std_logic_vector (7 downto 0);
-    p2_din : in std_logic_vector (7 downto 0);
-    p3_din : in std_logic_vector (7 downto 0);
-    p4_din : in std_logic_vector (7 downto 0);
-    p5_din : in std_logic_vector (7 downto 0);
-    p6_din : in std_logic_vector (7 downto 0);
-
-    irq_port1 : out std_logic;
-    irq_port2 : out std_logic;
-
-    per_dout : out std_logic_vector (15 downto 0);
-    mclk     : in  std_logic;
-    per_en   : in  std_logic;
-    puc_rst  : in  std_logic;
-    per_we   : in  std_logic_vector (1 downto 0);
-    per_addr : in  std_logic_vector (13 downto 0);
-    per_din  : in  std_logic_vector (15 downto 0));
+    -- INPUTs
+    mclk       : in  std_logic;                     -- Main system clock
+    p1_din     : in  std_logic_vector(7 downto 0);  -- Port 1 data input
+    p2_din     : in  std_logic_vector(7 downto 0);  -- Port 2 data input
+    p3_din     : in  std_logic_vector(7 downto 0);  -- Port 3 data input
+    p4_din     : in  std_logic_vector(7 downto 0);  -- Port 4 data input
+    p5_din     : in  std_logic_vector(7 downto 0);  -- Port 5 data input
+    p6_din     : in  std_logic_vector(7 downto 0);  -- Port 6 data input
+    per_addr   : in  std_logic_vector(13 downto 0); -- Peripheral address
+    per_din    : in  std_logic_vector(15 downto 0); -- Peripheral data input
+    per_en     : in  std_logic;                     -- Peripheral enable (high active)
+    per_we     : in  std_logic_vector(1 downto 0);  -- Peripheral write enable (high active)
+    puc_rst    : in  std_logic                      -- Main system reset
+  );
 end peripheral_gpio_bb;
 
 architecture rtl of peripheral_gpio_bb is
+  ------------------------------------------------------------------------------
+  -- Constants & Types
+  ------------------------------------------------------------------------------
 
-  component peripheral_sync_cell_bb
-    port (
-      data_out : out std_logic;
-      data_in  : in  std_logic;
-      clk      : in  std_logic;
-      rst      : in  std_logic);
-  end component peripheral_sync_cell_bb;
+  constant BASE_ADDR : std_logic_vector(14 downto 0) := (others => '0');
+  constant DEC_WD    : integer := 6;
+  constant DEC_SZ    : integer := 64;
+  constant NUM_PORTS : integer := 6;
 
-  -- 0.  PARAMETER DECLARATION
-  -- 0.1.        Register base address (must be aligned to decoder bit width)
-  constant BASE_ADDR_G : std_logic_vector (14 downto 0) := (others => '0');
+  type addr_arr6_t is array (0 to NUM_PORTS-1) of unsigned(DEC_WD-1 downto 0);
+  type addr_arr2_t is array (0 to 1) of unsigned(DEC_WD-1 downto 0);
+  type byte_arr6_t is array (0 to NUM_PORTS-1) of std_logic_vector(7 downto 0);
+  type byte_arr2_t is array (0 to 1) of std_logic_vector(7 downto 0);
+  type sync_port_t is array (0 to 7) of std_logic_vector(1 downto 0);
+  type sync_arr6_t is array (0 to NUM_PORTS-1) of sync_port_t;
+  type word_arr6_t is array (0 to NUM_PORTS-1) of std_logic_vector(15 downto 0);
+  type word_arr2_t is array (0 to 1) of std_logic_vector(15 downto 0);
 
-  -- 0.2.        Register addresses offset
-  constant DEC_WD_G : integer := 6;
+  constant P_EN : std_logic_vector(0 to NUM_PORTS-1) := (
+    0 => P1_EN,
+    1 => P2_EN,
+    2 => P3_EN,
+    3 => P4_EN,
+    4 => P5_EN,
+    5 => P6_EN
+  );
 
-  -- 0.3.        Register one-hot decoder utilities
-  constant DEC_SZ_G : integer := 2**DEC_WD_G;
+  -- Byte register offsets (matching Verilog P1..P6 map)
+  constant P_IN_ADR  : addr_arr6_t := (
+    0 => to_unsigned(16#20#, DEC_WD),
+    1 => to_unsigned(16#28#, DEC_WD),
+    2 => to_unsigned(16#18#, DEC_WD),
+    3 => to_unsigned(16#1C#, DEC_WD),
+    4 => to_unsigned(16#30#, DEC_WD),
+    5 => to_unsigned(16#34#, DEC_WD)
+  );
+  constant P_OUT_ADR : addr_arr6_t := (
+    0 => to_unsigned(16#21#, DEC_WD),
+    1 => to_unsigned(16#29#, DEC_WD),
+    2 => to_unsigned(16#19#, DEC_WD),
+    3 => to_unsigned(16#1D#, DEC_WD),
+    4 => to_unsigned(16#31#, DEC_WD),
+    5 => to_unsigned(16#35#, DEC_WD)
+  );
+  constant P_DIR_ADR : addr_arr6_t := (
+    0 => to_unsigned(16#22#, DEC_WD),
+    1 => to_unsigned(16#2A#, DEC_WD),
+    2 => to_unsigned(16#1A#, DEC_WD),
+    3 => to_unsigned(16#1E#, DEC_WD),
+    4 => to_unsigned(16#32#, DEC_WD),
+    5 => to_unsigned(16#36#, DEC_WD)
+  );
+  constant P_SEL_ADR : addr_arr6_t := (
+    0 => to_unsigned(16#26#, DEC_WD),
+    1 => to_unsigned(16#2E#, DEC_WD),
+    2 => to_unsigned(16#1B#, DEC_WD),
+    3 => to_unsigned(16#1F#, DEC_WD),
+    4 => to_unsigned(16#33#, DEC_WD),
+    5 => to_unsigned(16#37#, DEC_WD)
+  );
+  constant P_IFG_ADR : addr_arr2_t := (
+    0 => to_unsigned(16#23#, DEC_WD),
+    1 => to_unsigned(16#2B#, DEC_WD)
+  );
+  constant P_IES_ADR : addr_arr2_t := (
+    0 => to_unsigned(16#24#, DEC_WD),
+    1 => to_unsigned(16#2C#, DEC_WD)
+  );
+  constant P_IE_ADR  : addr_arr2_t := (
+    0 => to_unsigned(16#25#, DEC_WD),
+    1 => to_unsigned(16#2D#, DEC_WD)
+  );
 
-  constant BASE_REG_G : std_logic_vector (DEC_SZ_G - 1 downto 0) := std_logic_vector(to_unsigned(1, DEC_SZ_G));
+  ------------------------------------------------------------------------------
+  -- Signals
+  ------------------------------------------------------------------------------
 
-  -- 0.7.        Masks
-  constant P_EN : std_logic_vector (DEC_WD_G - 1 downto 0) := "111111";
+  signal p_din        : byte_arr6_t;
 
-  constant P_IN   : std_logic_matrix (DEC_WD_G - 1 downto 0)(DEC_WD_G - 1 downto 0) := ("110100", "110000", "011100", "011000", "101000", "100000");
-  constant P_OUT  : std_logic_matrix (DEC_WD_G - 1 downto 0)(DEC_WD_G - 1 downto 0) := ("110101", "110001", "011101", "011001", "101001", "100001");
-  constant P_DIR  : std_logic_matrix (DEC_WD_G - 1 downto 0)(DEC_WD_G - 1 downto 0) := ("110110", "110010", "011110", "011010", "101010", "100010");
-  constant P_SELC : std_logic_matrix (DEC_WD_G - 1 downto 0)(DEC_WD_G - 1 downto 0) := ("110111", "110011", "011111", "011011", "101110", "100110");
+  signal reg_sel      : std_logic;
+  signal reg_addr     : unsigned(DEC_WD-1 downto 0);
+  signal reg_dec      : std_logic_vector(DEC_SZ-1 downto 0);
+  signal reg_lo_write : std_logic;
+  signal reg_hi_write : std_logic;
+  signal reg_read     : std_logic;
+  signal reg_hi_wr    : std_logic_vector(DEC_SZ-1 downto 0);
+  signal reg_lo_wr    : std_logic_vector(DEC_SZ-1 downto 0);
+  signal reg_rd       : std_logic_vector(DEC_SZ-1 downto 0);
 
-  constant P_IFG : std_logic_matrix (DEC_WD_G - 5 downto 0)(DEC_WD_G - 1 downto 0) := ("101011", "100011");
-  constant P_IES : std_logic_matrix (DEC_WD_G - 5 downto 0)(DEC_WD_G - 1 downto 0) := ("101100", "100100");
-  constant P_IE  : std_logic_matrix (DEC_WD_G - 5 downto 0)(DEC_WD_G - 1 downto 0) := ("101101", "100101");
+  signal data_sync    : sync_arr6_t;
+  signal p_in         : byte_arr6_t;
+  signal p_out        : byte_arr6_t;
+  signal p_dir        : byte_arr6_t;
+  signal p_sel        : byte_arr6_t;
+  signal p_ifg        : byte_arr2_t;
+  signal p_ies        : byte_arr2_t;
+  signal p_ie         : byte_arr2_t;
 
-  -- SIGNAL INOUT
-  signal p_dout    : std_logic_matrix (DEC_WD_G - 1 downto 0)(7 downto 0);
-  signal p_dout_en : std_logic_matrix (DEC_WD_G - 1 downto 0)(7 downto 0);
-  signal p_sel     : std_logic_matrix (DEC_WD_G - 1 downto 0)(7 downto 0);
-  signal p_din     : std_logic_matrix (DEC_WD_G - 1 downto 0)(7 downto 0);
-  signal p_din_en  : std_logic_matrix (DEC_WD_G - 1 downto 0)(7 downto 0);
+  signal p_in_dly     : byte_arr2_t;
+  signal p_in_re      : byte_arr2_t;
+  signal p_in_fe      : byte_arr2_t;
+  signal p_ifg_set    : byte_arr2_t;
+  signal irq_port     : std_logic_vector(1 downto 0);
 
-  -- 1.  REGISTER_DECODER
-  -- 1.1.        Local register selection
-  signal reg_sel_g : std_logic;
+  signal p_in_rd      : word_arr6_t;
+  signal p_out_rd     : word_arr6_t;
+  signal p_dir_rd     : word_arr6_t;
+  signal p_sel_rd     : word_arr6_t;
+  signal p_ifg_rd     : word_arr2_t;
+  signal p_ies_rd     : word_arr2_t;
+  signal p_ie_rd      : word_arr2_t;
 
-  -- 1.2.        Register local address
-  signal reg_addr_g : std_logic_vector (DEC_WD_G - 1 downto 0);
+  ------------------------------------------------------------------------------
+  -- Functions
+  ------------------------------------------------------------------------------
 
-  -- 1.3.        Register address decode
-  signal reg_dec_g : std_logic_vector (DEC_SZ_G - 1 downto 0);
-
-  -- 1.4.        Read/Write probes
-  signal reg_lo_write_g : std_logic;
-  signal reg_hi_write_g : std_logic;
-  signal reg_read_g     : std_logic;
-
-  -- 1.5.        Read/Write vectors
-  signal reg_hi_wr_g : std_logic_vector (DEC_SZ_G - 1 downto 0);
-  signal reg_lo_wr_g : std_logic_vector (DEC_SZ_G - 1 downto 0);
-  signal reg_rd_g    : std_logic_vector (DEC_SZ_G - 1 downto 0);
-
-  -- 2.  REGISTERS       
-  -- 2.1.        PIN Register
-  signal pin : std_logic_matrix (DEC_WD_G - 1 downto 0)(7 downto 0);
-
-  -- 2.2.        POUT Register
-  signal data_sync : std_logic_matrix (DEC_WD_G - 1 downto 0)(1 downto 0);
-  signal pout_wr   : std_logic_vector (DEC_SZ_G - 1 downto 0);
-  signal pout      : std_logic_matrix (DEC_WD_G - 1 downto 0)(7 downto 0);
-  signal pout_nxt  : std_logic_matrix (DEC_WD_G - 1 downto 0)(7 downto 0);
-
-  -- 2.3.        PDIR Register
-  signal pdir_wr  : std_logic_vector (DEC_SZ_G - 1 downto 0);
-  signal pdir     : std_logic_matrix (DEC_WD_G - 1 downto 0)(7 downto 0);
-  signal pdir_nxt : std_logic_matrix (DEC_WD_G - 1 downto 0)(7 downto 0);
-
-  -- 2.4.        PIFG Register
-  signal pifg_wr  : std_logic_vector (DEC_SZ_G - 5 downto 0);
-  signal pifg     : std_logic_matrix (DEC_WD_G - 5 downto 0)(7 downto 0);
-  signal pifg_nxt : std_logic_matrix (DEC_WD_G - 5 downto 0)(7 downto 0);
-  signal pifg_set : std_logic_matrix (DEC_WD_G - 5 downto 0)(7 downto 0);
-
-  -- 2.5.        PIES Register
-  signal pies_wr  : std_logic_vector (DEC_SZ_G - 5 downto 0);
-  signal pies     : std_logic_matrix (DEC_WD_G - 5 downto 0)(7 downto 0);
-  signal pies_nxt : std_logic_matrix (DEC_WD_G - 5 downto 0)(7 downto 0);
-
-  -- 2.6.        PIE Register
-  signal pie_wr  : std_logic_vector (DEC_SZ_G - 5 downto 0);
-  signal pie     : std_logic_matrix (DEC_WD_G - 5 downto 0)(7 downto 0);
-  signal pie_nxt : std_logic_matrix (DEC_WD_G - 5 downto 0)(7 downto 0);
-
-  -- 2.7.        PSEL Register
-  signal psel_wr  : std_logic_vector (DEC_SZ_G - 5 downto 0);
-  signal psel     : std_logic_matrix (DEC_WD_G - 1 downto 0)(7 downto 0);
-  signal psel_nxt : std_logic_matrix (DEC_WD_G - 1 downto 0)(7 downto 0);
-
-  -- 3.  INTERRRUPT_GENERATION
-  signal irq_port : std_logic_vector (1 downto 0);
-
-  -- 3.1.        Delay input
-  signal p_in_dly : std_logic_matrix (DEC_WD_G - 5 downto 0)(7 downto 0);
-
-  -- 3.2.        Edge detection
-  signal p_in_re : std_logic_matrix (DEC_WD_G - 5 downto 0)(7 downto 0);
-  signal p_in_fe : std_logic_matrix (DEC_WD_G - 5 downto 0)(7 downto 0);
-
-  -- 3.3.        Set interrupt flag
-  -- 3.4.        Generate CPU interrupt
-  -- 4.  DATA_OUTPUT_GENERATION
-  -- 4.1.        Data output mux
-  signal p_in_rd  : std_logic_matrix (DEC_WD_G - 1 downto 0)(15 downto 0);
-  signal p_out_rd : std_logic_matrix (DEC_WD_G - 1 downto 0)(15 downto 0);
-  signal p_dir_rd : std_logic_matrix (DEC_WD_G - 1 downto 0)(15 downto 0);
-  signal p_sel_rd : std_logic_matrix (DEC_WD_G - 1 downto 0)(15 downto 0);
-
-  signal p_ifg_rd : std_logic_matrix (DEC_WD_G - 5 downto 0)(15 downto 0);
-  signal p_ies_rd : std_logic_matrix (DEC_WD_G - 5 downto 0)(15 downto 0);
-  signal p_ie_rd  : std_logic_matrix (DEC_WD_G - 5 downto 0)(15 downto 0);
-
-  function matrixA5G_or (matrix : std_logic_matrix) return std_logic_vector is
-    variable RESULT : std_logic_vector (15 downto 0) := (others => '0');
+  function mask8 (en : std_logic) return std_logic_vector is
   begin
-    for i in matrix'range loop
-      RESULT := RESULT or matrix(i);
-    end loop;
-    return RESULT;
-  end matrixA5G_or;
+    if en = '1' then
+      return x"FF";
+    else
+      return x"00";
+    end if;
+  end function mask8;
 
-  function matrixA1G_or (matrix : std_logic_matrix) return std_logic_vector is
-    variable RESULT : std_logic_vector (15 downto 0) := (others => '0');
+  function rd_word (
+    reg_val : std_logic_vector(7 downto 0);
+    rd_en   : std_logic;
+    adr_lsb : std_logic
+  ) return std_logic_vector is
+    variable res : std_logic_vector(15 downto 0) := (others => '0');
   begin
-    for i in matrix'range loop
-      RESULT := RESULT or matrix(i);
-    end loop;
-    return RESULT;
-  end matrixA1G_or;
-
-  function matrixB5G_or (matrix : std_logic_matrix) return std_logic_vector is
-    variable RESULT : std_logic_vector (DEC_SZ_G - 1 downto 0) := (others => '0');
-  begin
-    for i in matrix'range loop
-      RESULT := RESULT or matrix(i);
-    end loop;
-    return RESULT;
-  end matrixB5G_or;
-
-  function matrixB1G_or (matrix : std_logic_matrix) return std_logic_vector is
-    variable RESULT : std_logic_vector (DEC_SZ_G - 1 downto 0) := (others => '0');
-  begin
-    for i in matrix'range loop
-      RESULT := RESULT or matrix(i);
-    end loop;
-    return RESULT;
-  end matrixB1G_or;
+    if rd_en = '1' then
+      if adr_lsb = '1' then
+        res(15 downto 8) := reg_val;
+      else
+        res(7 downto 0)  := reg_val;
+      end if;
+    end if;
+    return res;
+  end function rd_word;
 
 begin
-  REGISTER_DECODER : block
+
+  -- Port input mapping
+  p_din(0) <= p1_din;
+  p_din(1) <= p2_din;
+  p_din(2) <= p3_din;
+  p_din(3) <= p4_din;
+  p_din(4) <= p5_din;
+  p_din(5) <= p6_din;
+
+  ------------------------------------------------------------------------------
+  -- 1) REGISTER DECODER
+  ------------------------------------------------------------------------------
+
+  reg_sel  <= per_en when per_addr(13 downto DEC_WD-1) = BASE_ADDR(14 downto DEC_WD) else '0';
+  reg_addr <= unsigned('0' & per_addr(DEC_WD-2 downto 0));
+
+  decode_proc : process (reg_addr)
+    variable dec_v : std_logic_vector(DEC_SZ-1 downto 0);
   begin
-    -- 1.1.      Local register selection
-    reg_sel_g <= per_en and to_stdlogic(per_addr(13 downto DEC_WD_G - 1) = BASE_ADDR_G(14 downto DEC_WD_G));
+    dec_v := (others => '0');
+    for i in 0 to NUM_PORTS-1 loop
+      if P_EN(i) = '1' then
+        if reg_addr = shift_right(P_IN_ADR(i), 1) then
+          dec_v(to_integer(P_IN_ADR(i))) := '1';
+        end if;
+        if reg_addr = shift_right(P_OUT_ADR(i), 1) then
+          dec_v(to_integer(P_OUT_ADR(i))) := '1';
+        end if;
+        if reg_addr = shift_right(P_DIR_ADR(i), 1) then
+          dec_v(to_integer(P_DIR_ADR(i))) := '1';
+        end if;
+        if reg_addr = shift_right(P_SEL_ADR(i), 1) then
+          dec_v(to_integer(P_SEL_ADR(i))) := '1';
+        end if;
+      end if;
+    end loop;
+    for i in 0 to 1 loop
+      if P_EN(i) = '1' then
+        if reg_addr = shift_right(P_IFG_ADR(i), 1) then
+          dec_v(to_integer(P_IFG_ADR(i))) := '1';
+        end if;
+        if reg_addr = shift_right(P_IES_ADR(i), 1) then
+          dec_v(to_integer(P_IES_ADR(i))) := '1';
+        end if;
+        if reg_addr = shift_right(P_IE_ADR(i), 1) then
+          dec_v(to_integer(P_IE_ADR(i))) := '1';
+        end if;
+      end if;
+    end loop;
+    reg_dec <= dec_v;
+  end process decode_proc;
 
-    -- 1.2.      Register local address
-    reg_addr_g <= '0' & per_addr(DEC_WD_G-2 downto 0);
+  reg_lo_write <= per_we(0) and reg_sel;
+  reg_hi_write <= per_we(1) and reg_sel;
+  reg_read     <= (not (per_we(0) or per_we(1))) and reg_sel;
 
-    -- 1.3.      Register address decode
-    process (reg_addr_g)
-      variable P_IN_D   : std_logic_matrix (DEC_WD_G - 1 downto 0)(DEC_SZ_G - 1 downto 0);
-      variable P_OUT_D  : std_logic_matrix (DEC_WD_G - 1 downto 0)(DEC_SZ_G - 1 downto 0);
-      variable P_DIR_D  : std_logic_matrix (DEC_WD_G - 1 downto 0)(DEC_SZ_G - 1 downto 0);
-      variable P_SELC_D : std_logic_matrix (DEC_WD_G - 1 downto 0)(DEC_SZ_G - 1 downto 0);
+  reg_hi_wr <= reg_dec when reg_hi_write = '1' else (others => '0');
+  reg_lo_wr <= reg_dec when reg_lo_write = '1' else (others => '0');
+  reg_rd    <= reg_dec when reg_read = '1'     else (others => '0');
 
-      variable P_IFG_D : std_logic_matrix (DEC_WD_G - 5 downto 0)(DEC_SZ_G - 1 downto 0);
-      variable P_IES_D : std_logic_matrix (DEC_WD_G - 5 downto 0)(DEC_SZ_G - 1 downto 0);
-      variable P_IE_D  : std_logic_matrix (DEC_WD_G - 5 downto 0)(DEC_SZ_G - 1 downto 0);
+  ------------------------------------------------------------------------------
+  -- 2) REGISTERS (Ports 1..6)
+  ------------------------------------------------------------------------------
 
-      variable P_IN_DX   : std_logic_matrix (DEC_WD_G - 1 downto 0)(DEC_SZ_G - 1 downto 0);
-      variable P_OUT_DX  : std_logic_matrix (DEC_WD_G - 1 downto 0)(DEC_SZ_G - 1 downto 0);
-      variable P_DIR_DX  : std_logic_matrix (DEC_WD_G - 1 downto 0)(DEC_SZ_G - 1 downto 0);
-      variable P_SELC_DX : std_logic_matrix (DEC_WD_G - 1 downto 0)(DEC_SZ_G - 1 downto 0);
+  gen_ports : for i in 0 to NUM_PORTS-1 generate
+    signal pout_wr  : std_logic;
+    signal pout_nxt : std_logic_vector(7 downto 0);
+    signal pdir_wr  : std_logic;
+    signal pdir_nxt : std_logic_vector(7 downto 0);
+    signal psel_wr  : std_logic;
+    signal psel_nxt : std_logic_vector(7 downto 0);
+  begin
+    -- 2-stage input synchronizer per bit
+    gen_sync : for j in 0 to 7 generate
+      sync_proc : process (mclk, puc_rst)
+      begin
+        if puc_rst = '1' then
+          data_sync(i)(j) <= "00";
+        elsif rising_edge(mclk) then
+          data_sync(i)(j) <= data_sync(i)(j)(0) & (p_din(i)(j) and P_EN(i));
+        end if;
+      end process sync_proc;
+      p_in(i)(j) <= data_sync(i)(j)(1);
+    end generate gen_sync;
 
-      variable P_IFG_DX : std_logic_matrix (DEC_WD_G - 5 downto 0)(DEC_SZ_G - 1 downto 0);
-      variable P_IES_DX : std_logic_matrix (DEC_WD_G - 5 downto 0)(DEC_SZ_G - 1 downto 0);
-      variable P_IE_DX  : std_logic_matrix (DEC_WD_G - 5 downto 0)(DEC_SZ_G - 1 downto 0);
+    -- POUT
+    pout_wr  <= reg_hi_wr(to_integer(P_OUT_ADR(i))) when P_OUT_ADR(i)(0) = '1' else reg_lo_wr(to_integer(P_OUT_ADR(i)));
+    pout_nxt <= per_din(15 downto 8)                when P_OUT_ADR(i)(0) = '1' else per_din(7 downto 0);
 
+    pout_proc : process (mclk, puc_rst)
     begin
-      for i in DEC_WD_G - 1 downto 0 loop
-        P_IN_D (i)   := std_logic_vector(unsigned(BASE_REG_G) sll to_integer(unsigned(P_IN (i))));
-        P_OUT_D (i)  := std_logic_vector(unsigned(BASE_REG_G) sll to_integer(unsigned(P_OUT (i))));
-        P_DIR_D (i)  := std_logic_vector(unsigned(BASE_REG_G) sll to_integer(unsigned(P_DIR (i))));
-        P_SELC_D (i) := std_logic_vector(unsigned(BASE_REG_G) sll to_integer(unsigned(P_SELC (i))));
+      if puc_rst = '1' then
+        p_out(i) <= x"00";
+      elsif rising_edge(mclk) then
+        if pout_wr = '1' then
+          p_out(i) <= pout_nxt and mask8(P_EN(i));
+        end if;
+      end if;
+    end process pout_proc;
 
-        P_IN_DX (i) := (P_IN_D (i) and (0 to DEC_SZ_G - 1 =>
-                                        (to_stdlogic(reg_addr_g = std_logic_vector(unsigned(P_IN (i)) srl 1)) and P_EN(i))));
-        P_OUT_DX (i) := (P_OUT_D (i) and (0 to DEC_SZ_G - 1 =>
-                                          (to_stdlogic(reg_addr_g = std_logic_vector(unsigned(P_OUT (i)) srl 1)) and P_EN(i))));
-        P_DIR_DX (i) := (P_DIR_D (i) and (0 to DEC_SZ_G - 1 =>
-                                          (to_stdlogic(reg_addr_g = std_logic_vector(unsigned(P_DIR (i)) srl 1)) and P_EN(i))));
-        P_SELC_DX (i) := (P_SELC_D (i) and (0 to DEC_SZ_G - 1 =>
-                                            (to_stdlogic(reg_addr_g = std_logic_vector(unsigned(P_SELC (i)) srl 1)) and P_EN(i))));
+    -- PDIR
+    pdir_wr  <= reg_hi_wr(to_integer(P_DIR_ADR(i))) when P_DIR_ADR(i)(0) = '1' else reg_lo_wr(to_integer(P_DIR_ADR(i)));
+    pdir_nxt <= per_din(15 downto 8)                when P_DIR_ADR(i)(0) = '1' else per_din(7 downto 0);
+
+    pdir_proc : process (mclk, puc_rst)
+    begin
+      if puc_rst = '1' then
+        p_dir(i) <= x"00";
+      elsif rising_edge(mclk) then
+        if pdir_wr = '1' then
+          p_dir(i) <= pdir_nxt and mask8(P_EN(i));
+        end if;
+      end if;
+    end process pdir_proc;
+
+    -- PSEL
+    psel_wr  <= reg_hi_wr(to_integer(P_SEL_ADR(i))) when P_SEL_ADR(i)(0) = '1' else reg_lo_wr(to_integer(P_SEL_ADR(i)));
+    psel_nxt <= per_din(15 downto 8)                when P_SEL_ADR(i)(0) = '1' else per_din(7 downto 0);
+
+    psel_proc : process (mclk, puc_rst)
+    begin
+      if puc_rst = '1' then
+        p_sel(i) <= x"00";
+      elsif rising_edge(mclk) then
+        if psel_wr = '1' then
+          p_sel(i) <= psel_nxt and mask8(P_EN(i));
+        end if;
+      end if;
+    end process psel_proc;
+
+    -- Read words
+    p_in_rd(i)  <= rd_word(p_in(i),  reg_rd(to_integer(P_IN_ADR(i))),  P_IN_ADR(i)(0));
+    p_out_rd(i) <= rd_word(p_out(i), reg_rd(to_integer(P_OUT_ADR(i))), P_OUT_ADR(i)(0));
+    p_dir_rd(i) <= rd_word(p_dir(i), reg_rd(to_integer(P_DIR_ADR(i))), P_DIR_ADR(i)(0));
+    p_sel_rd(i) <= rd_word(p_sel(i), reg_rd(to_integer(P_SEL_ADR(i))), P_SEL_ADR(i)(0));
+  end generate gen_ports;
+
+  ------------------------------------------------------------------------------
+  -- 3) INTERRUPT REGISTERS & LOGIC (Ports 1 & 2)
+  ------------------------------------------------------------------------------
+
+  gen_irq_ports : for i in 0 to 1 generate
+    signal pifg_wr  : std_logic;
+    signal pifg_nxt : std_logic_vector(7 downto 0);
+    signal pies_wr  : std_logic;
+    signal pies_nxt : std_logic_vector(7 downto 0);
+    signal pie_wr   : std_logic;
+    signal pie_nxt  : std_logic_vector(7 downto 0);
+  begin
+    -- PIFG
+    pifg_wr  <= reg_hi_wr(to_integer(P_IFG_ADR(i))) when P_IFG_ADR(i)(0) = '1' else reg_lo_wr(to_integer(P_IFG_ADR(i)));
+    pifg_nxt <= per_din(15 downto 8)                when P_IFG_ADR(i)(0) = '1' else per_din(7 downto 0);
+
+    pifg_proc : process (mclk, puc_rst)
+    begin
+      if puc_rst = '1' then
+        p_ifg(i) <= x"00";
+      elsif rising_edge(mclk) then
+        if pifg_wr = '1' then
+          p_ifg(i) <= (pifg_nxt or p_ifg_set(i)) and mask8(P_EN(i));
+        else
+          p_ifg(i) <= (p_ifg(i) or p_ifg_set(i)) and mask8(P_EN(i));
+        end if;
+      end if;
+    end process pifg_proc;
+
+    -- PIES
+    pies_wr  <= reg_hi_wr(to_integer(P_IES_ADR(i))) when P_IES_ADR(i)(0) = '1' else reg_lo_wr(to_integer(P_IES_ADR(i)));
+    pies_nxt <= per_din(15 downto 8)                when P_IES_ADR(i)(0) = '1' else per_din(7 downto 0);
+
+    pies_proc : process (mclk, puc_rst)
+    begin
+      if puc_rst = '1' then
+        p_ies(i) <= x"00";
+      elsif rising_edge(mclk) then
+        if pies_wr = '1' then
+          p_ies(i) <= pies_nxt and mask8(P_EN(i));
+        end if;
+      end if;
+    end process pies_proc;
+
+    -- PIE
+    pie_wr  <= reg_hi_wr(to_integer(P_IE_ADR(i))) when P_IE_ADR(i)(0) = '1' else reg_lo_wr(to_integer(P_IE_ADR(i)));
+    pie_nxt <= per_din(15 downto 8)               when P_IE_ADR(i)(0) = '1' else per_din(7 downto 0);
+
+    pie_proc : process (mclk, puc_rst)
+    begin
+      if puc_rst = '1' then
+        p_ie(i) <= x"00";
+      elsif rising_edge(mclk) then
+        if pie_wr = '1' then
+          p_ie(i) <= pie_nxt and mask8(P_EN(i));
+        end if;
+      end if;
+    end process pie_proc;
+
+    -- Edge detection
+    dly_proc : process (mclk, puc_rst)
+    begin
+      if puc_rst = '1' then
+        p_in_dly(i) <= x"00";
+      elsif rising_edge(mclk) then
+        p_in_dly(i) <= p_in(i) and mask8(P_EN(i));
+      end if;
+    end process dly_proc;
+
+    p_in_re(i) <= p_in(i) and not p_in_dly(i);
+    p_in_fe(i) <= (not p_in(i)) and p_in_dly(i);
+
+    ifg_set_proc : process (p_in_re, p_in_fe, p_ies)
+      variable sel_edge : std_logic_vector(7 downto 0);
+    begin
+      for j in 0 to 7 loop
+        if p_ies(i)(j) = '1' then
+          sel_edge(j) := p_in_fe(i)(j);
+        else
+          sel_edge(j) := p_in_re(i)(j);
+        end if;
       end loop;
+      p_ifg_set(i) <= sel_edge and mask8(P_EN(i));
+    end process ifg_set_proc;
 
-      for i in DEC_WD_G - 5 downto 0 loop
-        P_IFG_D (i) := std_logic_vector(unsigned(BASE_REG_G) sll to_integer(unsigned(P_IFG (i))));
-        P_IES_D (i) := std_logic_vector(unsigned(BASE_REG_G) sll to_integer(unsigned(P_IES (i))));
-        P_IE_D (i)  := std_logic_vector(unsigned(BASE_REG_G) sll to_integer(unsigned(P_IE (i))));
+    irq_port(i) <= (((p_ie(i)(0) and p_ifg(i)(0)) or
+                     (p_ie(i)(1) and p_ifg(i)(1)) or
+                     (p_ie(i)(2) and p_ifg(i)(2)) or
+                     (p_ie(i)(3) and p_ifg(i)(3)) or
+                     (p_ie(i)(4) and p_ifg(i)(4)) or
+                     (p_ie(i)(5) and p_ifg(i)(5)) or
+                     (p_ie(i)(6) and p_ifg(i)(6)) or
+                     (p_ie(i)(7) and p_ifg(i)(7))) and P_EN(i));
 
-        P_IFG_DX (i) := (P_IFG_D (i) and (0 to DEC_SZ_G - 1 =>
-                                          (to_stdlogic(reg_addr_g = std_logic_vector(unsigned(P_IFG (i)) srl 1)) and P_EN(i))));
-        P_IES_DX (i) := (P_IES_D (i) and (0 to DEC_SZ_G - 1 =>
-                                          (to_stdlogic(reg_addr_g = std_logic_vector(unsigned(P_IES (i)) srl 1)) and P_EN(i))));
-        P_IE_DX (i) := (P_IE_D (i) and (0 to DEC_SZ_G - 1 =>
-                                        (to_stdlogic(reg_addr_g = std_logic_vector(unsigned(P_IE (i)) srl 1)) and P_EN(i))));
-      end loop;
+    -- Read words
+    p_ifg_rd(i) <= rd_word(p_ifg(i), reg_rd(to_integer(P_IFG_ADR(i))), P_IFG_ADR(i)(0));
+    p_ies_rd(i) <= rd_word(p_ies(i), reg_rd(to_integer(P_IES_ADR(i))), P_IES_ADR(i)(0));
+    p_ie_rd(i)  <= rd_word(p_ie(i),  reg_rd(to_integer(P_IE_ADR(i))),  P_IE_ADR(i)(0));
+  end generate gen_irq_ports;
 
-      reg_dec_g <= matrixB1G_or(P_IN_DX) or
-                   matrixB1G_or(P_OUT_DX) or
-                   matrixB1G_or(P_DIR_DX) or
-                   matrixB1G_or(P_SELC_DX) or
+  ------------------------------------------------------------------------------
+  -- 4) DATA OUTPUT & PORT ASSIGNMENTS
+  ------------------------------------------------------------------------------
 
-                   matrixB5G_or(P_IFG_DX) or
-                   matrixB5G_or(P_IES_DX) or
-                   matrixB5G_or(P_IE_DX);
-    end process;
-
-    -- 1.4.      Read/Write probes
-    reg_lo_write_g <= per_we(0) and reg_sel_g;
-    reg_hi_write_g <= per_we(1) and reg_sel_g;
-    reg_read_g     <= not reduce_or(per_we) and reg_sel_g;
-
-    -- 1.5.      Read/Write vectors
-    reg_hi_wr_g <= reg_dec_g and (0 to DEC_SZ_G - 1 => reg_hi_write_g);
-    reg_lo_wr_g <= reg_dec_g and (0 to DEC_SZ_G - 1 => reg_lo_write_g);
-    reg_rd_g    <= reg_dec_g and (0 to DEC_SZ_G - 1 => reg_read_g);
-  end block REGISTER_DECODER;
-
-  REGISTERS : block
+  dout_mux_proc : process (p_in_rd, p_out_rd, p_dir_rd, p_sel_rd, p_ifg_rd, p_ies_rd, p_ie_rd)
+    variable res : std_logic_vector(15 downto 0);
   begin
-    RD_DEC_WD_G1 : for i in DEC_WD_G - 1 downto 0 generate
-      -- 2.1.    PIN Register
-      sync_cell_pin_j : for j in 7 downto 0 generate
-        process (mclk, puc_rst)
-        begin
-          if (puc_rst = '1') then
-            data_sync(i)(j) <= (others => '0');
-          elsif (rising_edge(mclk)) then
-            data_sync(i)(j) <= data_sync(i)(0) & p_din_en(i)(j);
-          end if;
-        end process;
+    res := (others => '0');
+    for i in 0 to NUM_PORTS-1 loop
+      res := res or p_in_rd(i) or p_out_rd(i) or p_dir_rd(i) or p_sel_rd(i);
+    end loop;
+    for i in 0 to 1 loop
+      res := res or p_ifg_rd(i) or p_ies_rd(i) or p_ie_rd(i);
+    end loop;
+    per_dout <= res;
+  end process dout_mux_proc;
 
-        pin(i)(j) <= data_sync(i)(1);
+  irq_port1  <= irq_port(0);
+  irq_port2  <= irq_port(1);
 
-        p_din_en(i)(j) <= p_din(i)(j) and P_EN(i);
-      end generate sync_cell_pin_j;
+  p1_dout    <= p_out(0);
+  p2_dout    <= p_out(1);
+  p3_dout    <= p_out(2);
+  p4_dout    <= p_out(3);
+  p5_dout    <= p_out(4);
+  p6_dout    <= p_out(5);
 
-      -- 2.2.    POUT Register           
-      pout_wr (i) <= reg_hi_wr_g(to_integer(unsigned(P_OUT(i))))
-                     when P_OUT(i)(0) = '1' else reg_lo_wr_g(to_integer(unsigned(P_OUT(i))));
-      pout_nxt (i) <= per_din(15 downto 8)
-                      when P_OUT(i)(0) = '1' else per_din(7 downto 0);
+  p1_dout_en <= p_dir(0);
+  p2_dout_en <= p_dir(1);
+  p3_dout_en <= p_dir(2);
+  p4_dout_en <= p_dir(3);
+  p5_dout_en <= p_dir(4);
+  p6_dout_en <= p_dir(5);
 
-      process (mclk, puc_rst)
-      begin
-        if (puc_rst = '1') then
-          pout(i) <= X"00";
-        elsif (rising_edge(mclk)) then
-          if (pout_wr(i) = '1') then
-            pout(i) <= pout_nxt(i) and (0 to 7 => P_EN(i));
-          end if;
-        end if;
-      end process;
+  p1_sel     <= p_sel(0);
+  p2_sel     <= p_sel(1);
+  p3_sel     <= p_sel(2);
+  p4_sel     <= p_sel(3);
+  p5_sel     <= p_sel(4);
+  p6_sel     <= p_sel(5);
 
-      p_dout(i) <= pout(i);
+  p1dir      <= p_dir(0);
+  p1ifg      <= p_ifg(0);
 
-      -- 2.3.    PDIR Register                   
-      pdir_wr (i) <= reg_hi_wr_g(to_integer(unsigned(P_DIR(i))))
-                     when P_DIR(i)(0) = '1' else reg_lo_wr_g(to_integer(unsigned(P_DIR(i))));
-      pdir_nxt (i) <= per_din(15 downto 8)
-                      when P_DIR(i)(0) = '1' else per_din(7 downto 0);
-
-      process (mclk, puc_rst)
-      begin
-        if (puc_rst = '1') then
-          pdir(i) <= X"00";
-        elsif (rising_edge(mclk)) then
-          if (pdir_wr(i) = '1') then
-            pdir(i) <= pdir_nxt(i) and (0 to 7 => P_EN(i));
-          end if;
-        end if;
-      end process;
-
-      p_dout_en(i) <= pdir(i);
-
-      -- 2.7.    PSEL Register                   
-      psel_wr (i) <= reg_hi_wr_g(to_integer(unsigned(P_SELC(i))))
-                     when P_SELC(i)(0) = '1' else reg_lo_wr_g(to_integer(unsigned(P_SELC(i))));
-      psel_nxt (i) <= per_din(15 downto 8)
-                      when P_SELC(i)(0) = '1' else per_din(7 downto 0);
-
-      process (mclk, puc_rst)
-      begin
-        if (puc_rst = '1') then
-          psel(i) <= X"00";
-        elsif (rising_edge(mclk)) then
-          if (psel_wr(i) = '1') then
-            psel(i) <= psel_nxt(i) and (0 to 7 => P_EN(i));
-          end if;
-        end if;
-      end process;
-
-      p_sel(i) <= psel(i);
-    end generate RD_DEC_WD_G1;
-
-    RD_DEC_WD_G5 : for i in DEC_WD_G - 5 downto 0 generate
-      -- 2.4.    PIFG Register
-      pifg_wr (i) <= reg_hi_wr_g(to_integer(unsigned(P_IFG(i))))
-                     when P_IFG(i)(0) = '1' else reg_lo_wr_g(to_integer(unsigned(P_IFG(i))));
-      pifg_nxt (i) <= per_din(15 downto 8)
-                      when P_IFG(i)(0) = '1' else per_din(7 downto 0);
-
-      process (mclk, puc_rst)
-      begin
-        if (puc_rst = '1') then
-          pifg(i) <= X"00";
-        elsif (rising_edge(mclk)) then
-          if (pifg_wr(i) = '1') then
-            pifg(i) <= (pifg_nxt(i) or pifg_set(i)) and (0 to 7 => P_EN(i));
-          else
-            pifg(i) <= (pifg(i) or pifg_set(i)) and (0 to 7 => P_EN(i));
-          end if;
-        end if;
-      end process;
-
-      -- 2.5.    PIES Register                   
-      pies_wr (i) <= reg_hi_wr_g(to_integer(unsigned(P_IES(i))))
-                     when P_IES(i)(0) = '1' else reg_lo_wr_g(to_integer(unsigned(P_IES(i))));
-      pies_nxt (i) <= per_din(15 downto 8)
-                      when P_IES(i)(0) = '1' else per_din(7 downto 0);
-
-      process (mclk, puc_rst)
-      begin
-        if (puc_rst = '1') then
-          pies(i) <= X"00";
-        elsif (rising_edge(mclk)) then
-          if (pies_wr(i) = '1') then
-            pies(i) <= pies_nxt(i) and (0 to 7 => P_EN(i));
-          end if;
-        end if;
-      end process;
-
-      -- 2.6.    PIE Register                    
-      pie_wr (i) <= reg_hi_wr_g(to_integer(unsigned(P_IE(i))))
-                    when P_IE(i)(0) = '1' else reg_lo_wr_g(to_integer(unsigned(P_IE(i))));
-      pie_nxt (i) <= per_din(15 downto 8)
-                     when P_IE(i)(0) = '1' else per_din(7 downto 0);
-
-      process (mclk, puc_rst)
-      begin
-        if (puc_rst = '1') then
-          pie(i) <= X"00";
-        elsif (rising_edge(mclk)) then
-          if (pie_wr(i) = '1') then
-            pie(i) <= pie_nxt(i) and (0 to 7 => P_EN(i));
-          end if;
-        end if;
-      end process;
-    end generate RD_DEC_WD_G5;
-  end block REGISTERS;
-
-  INTERRRUPT_GENERATION : block
-  begin
-    IG_DEC_WD_G5 : for i in DEC_WD_G - 5 downto 0 generate
-      -- 3.1.    Delay input
-      process (mclk, puc_rst)
-      begin
-        if (puc_rst = '1') then
-          p_in_dly(i) <= X"00";
-        elsif (rising_edge(mclk)) then
-          p_in_dly(i) <= pin(i) and (0 to 7 => P_EN(i));
-        end if;
-      end process;
-
-      -- 3.2.    Edge detection
-      p_in_re(i) <= pin(i) and not p_in_dly(i);
-      p_in_fe(i) <= not pin(i) and p_in_dly(i);
-
-      -- 3.3.    Set interrupt flag
-      process (p_in_fe, p_in_re, pies)
-        variable dout : std_logic_matrix (DEC_WD_G - 5 downto 0)(7 downto 0);
-      begin
-        for j in 7 downto 0 loop
-          if pies(i)(j) = '1' then
-            dout(i)(j) := p_in_fe(i)(j);
-          else
-            dout(i)(j) := p_in_re(i)(j);
-          end if;
-        end loop;
-
-        pifg_set(i) <= dout(i) and (0 to 7 => P_EN(i));
-      end process;
-
-      -- 3.4.    Generate CPU interrupt
-      irq_port(i) <= ((pie(i)(0) and pifg(i)(0)) or
-                      (pie(i)(1) and pifg(i)(1)) or
-                      (pie(i)(2) and pifg(i)(2)) or
-                      (pie(i)(3) and pifg(i)(3)) or
-                      (pie(i)(4) and pifg(i)(4)) or
-                      (pie(i)(5) and pifg(i)(5)) or
-                      (pie(i)(6) and pifg(i)(6)) or
-                      (pie(i)(7) and pifg(i)(7))) and P_EN(i);
-    end generate IG_DEC_WD_G5;
-
-    irq_port1 <= irq_port(0);
-    irq_port2 <= irq_port(1);
-  end block INTERRRUPT_GENERATION;
-
-  DATA_OUTPUT_GENERATION : block
-  begin
-    -- 4.1.      Data output mux
-    data_output_mux_1 : for i in DEC_WD_G - 1 downto 0 generate
-      p_in_rd (i) <= std_logic_vector((X"00" & (unsigned(pin(i)) and
-                                                (0 to 7 => reg_rd_g(to_integer(unsigned(P_IN (i)))))))
-                                      sll to_integer((0 to 3 => P_IN (i)(0)) and to_unsigned(8, 4)));
-      p_out_rd (i) <= std_logic_vector((X"00" & (unsigned(pout(i)) and
-                                                 (0 to 7 => reg_rd_g(to_integer(unsigned(P_OUT (i)))))))
-                                       sll to_integer((0 to 3 => P_OUT (i)(0)) and to_unsigned(8, 4)));
-      p_dir_rd (i) <= std_logic_vector((X"00" & (unsigned(pdir(i)) and
-                                                 (0 to 7 => reg_rd_g(to_integer(unsigned(P_DIR (i)))))))
-                                       sll to_integer((0 to 3 => P_DIR (i)(0)) and to_unsigned(8, 4)));
-      p_sel_rd (i) <= std_logic_vector((X"00" & (unsigned(psel(i)) and
-                                                 (0 to 7 => reg_rd_g(to_integer(unsigned(P_SELC (i)))))))
-                                       sll to_integer((0 to 3 => P_SELC (i)(0)) and to_unsigned(8, 4)));
-    end generate data_output_mux_1;
-
-    data_output_mux_5 : for i in DEC_WD_G - 5 downto 0 generate
-      p_ifg_rd (i) <= std_logic_vector((X"00" & (unsigned(pifg(i)) and
-                                                 (0 to 7 => reg_rd_g(to_integer(unsigned(P_IFG (i)))))))
-                                       sll to_integer((0 to 3 => P_IFG (i)(0)) and to_unsigned(8, 4)));
-      p_ies_rd (i) <= std_logic_vector((X"00" & (unsigned(pies(i)) and
-                                                 (0 to 7 => reg_rd_g(to_integer(unsigned(P_IES (i)))))))
-                                       sll to_integer((0 to 3 => P_IES (i)(0)) and to_unsigned(8, 4)));
-      p_ie_rd (i) <= std_logic_vector((X"00" & (unsigned(pie(i)) and
-                                                (0 to 7 => reg_rd_g(to_integer(unsigned(P_IE (i)))))))
-                                      sll to_integer((0 to 3 => P_IE (i)(0)) and to_unsigned(8, 4)));
-    end generate data_output_mux_5;
-
-    per_dout <= matrixA1G_or(p_in_rd) or
-                matrixA1G_or(p_out_rd) or
-                matrixA1G_or(p_dir_rd) or
-                matrixA1G_or(p_sel_rd) or
-
-                matrixA5G_or(p_ifg_rd) or
-                matrixA5G_or(p_ies_rd) or
-                matrixA5G_or(p_ie_rd);
-  end block DATA_OUTPUT_GENERATION;
-
-  SIGNAL_INOUT : block
-  begin
-    p1_dout <= p_dout(0);
-    p2_dout <= p_dout(1);
-    p3_dout <= p_dout(2);
-    p4_dout <= p_dout(3);
-    p5_dout <= p_dout(4);
-    p6_dout <= p_dout(5);
-
-    p1_dout_en <= p_dout_en(0);
-    p2_dout_en <= p_dout_en(1);
-    p3_dout_en <= p_dout_en(2);
-    p4_dout_en <= p_dout_en(3);
-    p5_dout_en <= p_dout_en(4);
-    p6_dout_en <= p_dout_en(5);
-
-    p1_sel <= p_sel(0);
-    p2_sel <= p_sel(1);
-    p3_sel <= p_sel(2);
-    p4_sel <= p_sel(3);
-    p5_sel <= p_sel(4);
-    p6_sel <= p_sel(5);
-
-    p_din(0) <= p1_din;
-    p_din(1) <= p2_din;
-    p_din(2) <= p3_din;
-    p_din(3) <= p4_din;
-    p_din(4) <= p5_din;
-    p_din(5) <= p6_din;
-
-    p1dir <= pdir(0);
-    p1ifg <= pifg(0);
-  end block SIGNAL_INOUT;
 end rtl;

@@ -11,10 +11,10 @@
 //                                                                            //
 //              Peripheral-BFM for MPSoC                                      //
 //              Bus Functional Model for MPSoC                                //
-//              AMBA4 AXI-Lite Bus Interface                                  //
+//              WishBone Bus Interface                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
-// Copyright (c) 2018-2019 by the author(s)
+// Copyright (c) 2018-2025 by the author(s)
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -38,53 +38,34 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-module peripheral_bfm_slave_wb (
+import peripheral_wb_pkg::*;
 
-  // Global Signals
-  input wire aclk,
-  input wire aresetn, // Active LOW
-
-  // Write Address Channel
-  input  wire [ 3:0] awid,     // Address Write ID
-  input  wire [31:0] awadr,    // Write Address
-  input  wire [ 3:0] awlen,    // Burst Length
-  input  wire [ 2:0] awsize,   // Burst Size
-  input  wire [ 1:0] awburst,  // Burst Type
-  input  wire [ 1:0] awlock,   // Lock Type
-  input  wire [ 3:0] awcache,  // Cache Type
-  input  wire [ 2:0] awprot,   // Protection Type
-  input  wire        awvalid,  // Write Address Valid
-  output reg         awready,  // Write Address Ready
-
-  // Write Data Channel
-  input  wire [ 3:0] wid,     // Write ID
-  input  wire [31:0] wrdata,  // Write Data
-  input  wire [ 3:0] wstrb,   // Write Strobes
-  input  wire        wlast,   // Write Last
-  input  wire        wvalid,  // Write Valid
-  output reg         wready,  // Write Ready
-
-  // Write Response CHannel
-  output reg  [3:0] bid,     // Response ID
-  output reg  [1:0] bresp,   // Write Response
-  output reg        bvalid,  // Write Response Valid
-  input  wire       bready,  // Response Ready
-
-  // Read Address Channel
-  input  wire [ 3:0] arid,     // Read Address ID
-  input  wire [31:0] araddr,   // Read Address
-  input  wire [ 3:0] arlen,    // Burst Length
-  input  wire [ 2:0] arsize,   // Burst Size
-  input  wire [ 1:0] arlock,   // Lock Type
-  input  wire [ 3:0] arcache,  // Cache Type
-  input  wire [ 2:0] arprot,   // Protection Type
-  input  wire        arvalid,  // Read Address Valid
-  output reg         arready,  // Read Address Ready
-  output reg  [ 3:0] rid,      // Read ID
-  output reg  [31:0] rdata,    // Read Data
-  output reg  [ 1:0] rresp,    // Read Response
-  output reg         rlast,    // Read Last
-  output reg         rvalid,   // Read Valid
-  input  wire        rready    // Read Ready
+module peripheral_bfm_slave_wb #(
+  parameter WB_ADDR_WIDTH = 32,
+  parameter WB_DATA_WIDTH = 32,
+  parameter WB_SEL_WIDTH = 4
+) (
+  input  wire                      wb_clk_i,
+  input  wire                      wb_rst_i,
+  input  wire [WB_ADDR_WIDTH-1:0]  wb_adr_i,
+  input  wire [WB_DATA_WIDTH-1:0]  wb_dat_i,
+  input  wire [WB_SEL_WIDTH-1:0]   wb_sel_i,
+  input  wire                      wb_we_i,
+  input  wire                      wb_cyc_i,
+  input  wire                      wb_stb_i,
+  input  wire [2:0]                wb_cti_i,
+  input  wire [1:0]                wb_bte_i,
+  output reg  [WB_DATA_WIDTH-1:0]  wb_dat_o,
+  output reg                       wb_ack_o,
+  output reg                       wb_err_o,
+  output reg                       wb_rty_o
 );
+
+  initial begin
+    wb_dat_o = '0;
+    wb_ack_o = '0;
+    wb_err_o = '0;
+    wb_rty_o = '0;
+  end
+
 endmodule  // peripheral_bfm_slave_wb

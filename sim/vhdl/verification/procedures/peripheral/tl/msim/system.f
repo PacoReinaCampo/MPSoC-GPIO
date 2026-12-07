@@ -42,6 +42,10 @@
 ##                                                                               ##
 ###################################################################################
 
+../../../../../../../rtl/vhdl/code/pkg/peripheral/tl/peripheral_tl_pkg.vhd
 ../../../../../../../rtl/vhdl/code/peripheral/tl/peripheral_gpio_tl.vhd
+../../../../../../../verification/procedures/application/peripheral/tl/peripheral_design.vhd
 
-../../../../../../../verification/procedures/library/peripheral/tl/peripheral_gpio_testbench.vhd
+../../../../../../../verification/procedures/library/peripheral/tl/peripheral_model.vhd
+
+../../../../../../../verification/procedures/library/peripheral/tl/peripheral_testbench.vhd

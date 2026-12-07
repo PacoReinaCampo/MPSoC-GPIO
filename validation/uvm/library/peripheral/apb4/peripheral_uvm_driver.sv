@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-GPIO Verification                                       //
+//              UVM PERIPHERAL Driver Class                   //
+//              AMBA4 APB-Lite Bus Interface                  //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,68 +39,43 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_uvm_driver extends uvm_driver #(peripheral_uvm_sequence_item);
-  // Virtual Interface
+  `uvm_component_utils(peripheral_uvm_driver)
   virtual peripheral_design_if vif;
 
-  // Utility declaration
-  `uvm_component_utils(peripheral_uvm_driver)
-
-  // Constructor
-  function new(string name = "peripheral_uvm_driver", uvm_component parent = null);
+  function new(string name = "driver", uvm_component parent = null);
     super.new(name, parent);
   endfunction
 
-  // Build phase
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
-    if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif)) begin
-      `uvm_fatal(get_type_name(), "Not set at top level");
-    end
+    if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
+      `uvm_fatal(get_type_name(), "Virtual interface not set")
   endfunction
 
-  // Run phase
   task run_phase(uvm_phase phase);
+    peripheral_uvm_sequence_item tr;
     forever begin
-      // Driver to the DUT
-      seq_item_port.get_next_item(req);
+      seq_item_port.get_next_item(tr);
+      // APB4 Setup Phase
+      @(negedge vif.pclk);
+      vif.psel    = 1'b1;
+      vif.penable = 1'b0;
+      vif.paddr   = tr.addr;
+      vif.pwrite  = tr.is_write;
+      vif.pstrb   = tr.is_write ? tr.strb : 4'b0000;
+      vif.pwdata  = tr.wdata;
+      @(posedge vif.pclk);
 
-      // Single Write Transaction
-      write_phase_single();
-
-      // Single Read Transaction
-      read_phase_single();
-
+      // APB4 Access Phase
+      @(negedge vif.pclk);
+      vif.penable = 1'b1;
+      @(posedge vif.pclk);
+      while (!vif.pready) @(posedge vif.pclk);
+      @(negedge vif.pclk);
+      vif.psel    = 1'b0;
+      vif.penable = 1'b0;
+      vif.pwrite  = 1'b0;
       seq_item_port.item_done();
-    end
-  endtask
-
-  // Task: Single Write Transaction
-  task write_phase_single;
-    begin
-      vif.PADDR   <= 4;
-      vif.PWRITE  <= 1;
-      vif.PSEL    <= 1;
-      vif.PENABLE <= 1;
-      vif.PWDATA  <= req.PWDATA;
-
-      @(posedge vif.PCLK);
-      vif.PWRITE  <= 0;
-      vif.PSEL    <= 0;
-      vif.PENABLE <= 0;
-    end
-  endtask
-
-  // Task: Single Read Transaction
-  task read_phase_single;
-    begin
-      vif.PADDR   <= 4;
-      vif.PWRITE  <= 0;
-      vif.PSEL    <= 1;
-      vif.PENABLE <= 1;
-
-      @(posedge vif.PCLK);
-      vif.PSEL    <= 0;
-      vif.PENABLE <= 0;
     end
   endtask
 endclass

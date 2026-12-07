@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-GPIO Verification                                       //
+//              UVM PERIPHERAL GPIO Design Wrapper            //
+//              BackBone Bus Interface                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -39,46 +40,78 @@
 
 import peripheral_bb_pkg::*;
 
-module peripheral_design #(
-  parameter AW = 32,  // Address bus
-  parameter DW = 32,  // Data bus
-
-  parameter MEMORY_SIZE = 256  // Memory Size
-) (
-  input  wire          mclk,  // RAM clock
-  input  wire          rst,   // Asynchronous Reset - active low
-
-  input  wire [AW-1:0] addr,  // RAM address
-  output reg  [DW-1:0] dout,  // RAM data input
-  input  wire [DW-1:0] din,   // RAM data output
-  input  wire          cen,   // RAM chip enable (low active)
-  input  wire [   1:0] wen    // RAM write enable (low active)
+module peripheral_design (
+  input  logic        mclk,
+  input  logic        puc_rst,
+  input  logic [13:0] per_addr,
+  input  logic [15:0] per_din,
+  input  logic        per_en,
+  input  logic [ 1:0] per_we,
+  output logic [15:0] per_dout,
+  input  logic [ 7:0] p1_din,
+  input  logic [ 7:0] p2_din,
+  input  logic [ 7:0] p3_din,
+  input  logic [ 7:0] p4_din,
+  input  logic [ 7:0] p5_din,
+  input  logic [ 7:0] p6_din,
+  output logic [ 7:0] p1_dout,
+  output logic [ 7:0] p1_dout_en,
+  output logic [ 7:0] p1_sel,
+  output logic [ 7:0] p2_dout,
+  output logic [ 7:0] p2_dout_en,
+  output logic [ 7:0] p2_sel,
+  output logic [ 7:0] p3_dout,
+  output logic [ 7:0] p3_dout_en,
+  output logic [ 7:0] p3_sel,
+  output logic [ 7:0] p4_dout,
+  output logic [ 7:0] p4_dout_en,
+  output logic [ 7:0] p4_sel,
+  output logic [ 7:0] p5_dout,
+  output logic [ 7:0] p5_dout_en,
+  output logic [ 7:0] p5_sel,
+  output logic [ 7:0] p6_dout,
+  output logic [ 7:0] p6_dout_en,
+  output logic [ 7:0] p6_sel,
+  output logic [ 7:0] p1dir,
+  output logic [ 7:0] p1ifg,
+  output logic        irq_port1,
+  output logic        irq_port2
 );
-
-  // RAM Memory
-
-  reg  [DW-1:0] memory [0:(MEMORY_SIZE/2)-1];
-
-  reg  [AW-1:0] ram_address_register;
-
-  wire [DW-1:0] memory_value = memory[addr];
-
-  always @(posedge mclk) begin
-    if (~rst) begin
-      memory[addr] <= 0;
-    end else if (~cen & addr < (MEMORY_SIZE/2)) begin
-      if (wen == 2'b00) begin
-        memory[addr] <= din;
-      end else if (wen == 2'b01) begin
-        memory[addr] <= {din[DW-1:DW/2], memory_value[DW/2-1:0]};
-      end else if (wen == 2'b10) begin
-        memory[addr] <= {memory_value[DW-1:DW/2], din[DW/2-1:0]};
-      end
-
-      ram_address_register <= addr;
-    end
-  end
-
-  assign dout = memory[ram_address_register];
-
-endmodule  // peripheral_design
+  peripheral_gpio_bb u_dut (
+    .irq_port1  (irq_port1),
+    .irq_port2  (irq_port2),
+    .p1_dout    (p1_dout),
+    .p1_dout_en (p1_dout_en),
+    .p1_sel     (p1_sel),
+    .p2_dout    (p2_dout),
+    .p2_dout_en (p2_dout_en),
+    .p2_sel     (p2_sel),
+    .p3_dout    (p3_dout),
+    .p3_dout_en (p3_dout_en),
+    .p3_sel     (p3_sel),
+    .p4_dout    (p4_dout),
+    .p4_dout_en (p4_dout_en),
+    .p4_sel     (p4_sel),
+    .p5_dout    (p5_dout),
+    .p5_dout_en (p5_dout_en),
+    .p5_sel     (p5_sel),
+    .p6_dout    (p6_dout),
+    .p6_dout_en (p6_dout_en),
+    .p6_sel     (p6_sel),
+    .per_dout   (per_dout),
+    .p1dir      (p1dir),
+    .p1ifg      (p1ifg),
+    .mclk       (mclk),
+    .p1_din     (p1_din),
+    .p2_din     (p2_din),
+    .p3_din     (p3_din),
+    .p4_din     (p4_din),
+    .p5_din     (p5_din),
+    .p6_din     (p6_din),
+    .per_addr   (per_addr),
+    .per_din    (per_din),
+    .per_en     (per_en),
+    .per_we     (per_we),
+    .puc_rst    (puc_rst)
+  );
+endmodule

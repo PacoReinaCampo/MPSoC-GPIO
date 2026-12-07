@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-GPIO Verification                                       //
+//              Classes PERIPHERAL Scoreboard Class           //
+//              WishBone Bus Interface                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,31 +39,45 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_scoreboard;
+  mailbox #(peripheral_transaction) monitor_to_scoreboard;
+  logic [31:0] golden [0:7];
   int compare_cnt;
+  int errors;
 
-  mailbox monitor_to_scoreboard;
-
-  // Constructor
-  function new(mailbox monitor_to_scoreboard);
+  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
+    this.compare_cnt = 0;
+    this.errors      = 0;
+    for (int i = 0; i < 8; i++) golden[i] = '0;
   endfunction
 
-  task run;
+  task run();
+    peripheral_transaction tr;
+    string msg;
     forever begin
-      // Transaction method instantiation
-      peripheral_transaction transaction;
-
-      // Create transaction method
-      transaction = new();
-
-      monitor_to_scoreboard.get(transaction);
-
-      if (transaction.rdata !== transaction.wrdata) begin
-        $display("Dis-Matched: Read = 0x%04x; Expected = 0x%04x", transaction.rdata, transaction.wrdata);
-      end else begin
-        $display("Matched: Read = 0x%04x; Expected = 0x%04x", transaction.rdata, transaction.wrdata);
+      monitor_to_scoreboard.get(tr);
+      begin
+        bit exp_err;
+        logic [2:0] idx;
+        exp_err = (tr.strb != 4'b1111);
+        idx = tr.addr[4:2];
+        if (tr.err !== exp_err) begin
+          msg = $sformatf("WB GPIO err flag mismatch at %h (sel=%b): got %b expected %b", tr.addr, tr.strb, tr.err, exp_err);
+          errors++;
+          $error("%s", msg);
+        end else if (!exp_err) begin
+          if (tr.is_write) begin
+            golden[idx] = tr.wdata;
+          end else begin
+            if (tr.rdata !== golden[idx]) begin
+              msg = $sformatf("WB GPIO read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, golden[idx]);
+              errors++;
+              $error("%s", msg);
+            end
+          end
+        end
+        compare_cnt++;
       end
-      compare_cnt++;
     end
   endtask
 endclass

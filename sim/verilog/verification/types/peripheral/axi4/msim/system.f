@@ -42,10 +42,10 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../verification/types/application/peripheral/axi4/peripheral_types_design.vhd
-../../../../../../../verification/types/application/peripheral/axi4/peripheral_types_design_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/peripheral/axi4/peripheral_axi4_pkg.vhd
+../../../../../../../rtl/vhdl/code/peripheral/axi4/peripheral_gpio_axi4.vhd
+../../../../../../../verification/types/application/peripheral/axi4/peripheral_design.vhd
 
-../../../../../../../verification/types/library/peripheral/axi4/peripheral_types_model.vhd
-../../../../../../../verification/types/library/peripheral/axi4/peripheral_types_model_pkg.vhd
+../../../../../../../verification/types/library/peripheral/axi4/peripheral_model.vhd
 
-../../../../../../../verification/types/library/peripheral/axi4/peripheral_types_testbench.vhd
+../../../../../../../verification/types/library/peripheral/axi4/peripheral_testbench.vhd

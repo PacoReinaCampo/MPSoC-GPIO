@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-GPIO Verification                                       //
+//              UVM PERIPHERAL Scoreboard Class               //
+//              BackBone Bus Interface                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,48 +39,57 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_uvm_scoreboard extends uvm_scoreboard;
-  uvm_analysis_imp #(peripheral_uvm_sequence_item, peripheral_uvm_scoreboard) item_collect_export;
-
-  // Sequence Item method instantiation
-  peripheral_uvm_sequence_item item_q [$];
-
-  // Utility declaration
   `uvm_component_utils(peripheral_uvm_scoreboard)
+  uvm_analysis_imp #(peripheral_uvm_sequence_item, peripheral_uvm_scoreboard) item_collect_export;
+  logic [15:0] golden [0:63];
+  int compare_cnt;
+  int errors;
+  int expected_cnt;
 
-  // Constructor
   function new(string name = "scoreboard", uvm_component parent = null);
     super.new(name, parent);
     item_collect_export = new("item_collect_export", this);
+    compare_cnt  = 0;
+    errors       = 0;
+    expected_cnt = 17;
+    for (int i = 0; i < 64; i++) golden[i] = '0;
   endfunction
 
-  // Build phase
-  function void build_phase(uvm_phase phase);
-    super.build_phase(phase);
-  endfunction
-
-  function void write(peripheral_uvm_sequence_item req);
-    item_q.push_back(req);
-  endfunction
-
-  // Run phase
-  task run_phase(uvm_phase phase);
-    // Sequence Item method instantiation
-    peripheral_uvm_sequence_item scoreboard_item;
-
-    forever begin
-      wait (item_q.size > 0);
-
-      if (item_q.size > 0) begin
-        scoreboard_item = item_q.pop_front();
-        $display("----------------------------------------------------------------------------------------------------------");
-        if (scoreboard_item.rdata !== scoreboard_item.wrdata) begin
-          `uvm_error(get_name, $sformatf("Dis-Matched: Read = 0x%04x; Expected = 0x%04x", scoreboard_item.rdata, scoreboard_item.wrdata));
+  function void write(peripheral_uvm_sequence_item tr);
+    begin
+      string msg;
+        bit valid_a;
+        logic [5:0] idx;
+        valid_a = (tr.addr == 14'h0011 || tr.addr == 14'h0012 || tr.addr == 14'h000D ||
+                   tr.addr == 14'h000F || tr.addr == 14'h0019 || tr.addr == 14'h001B);
+        idx = tr.addr[5:0];
+        if (tr.is_write) begin
+          if (valid_a) begin
+            if (tr.strb[0]) golden[idx][ 7:0] = tr.wdata[ 7:0];
+            if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
+          end
         end else begin
-          `uvm_info(get_type_name, $sformatf("Matched: Read = 0x%04x; Expected = 0x%04x", scoreboard_item.rdata, scoreboard_item.wrdata), UVM_LOW);
+          logic [15:0] exp_d;
+          exp_d = valid_a ? golden[idx] : 16'h0000;
+          if (tr.rdata !== exp_d) begin
+            msg = $sformatf("BB GPIO read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, exp_d);
+            errors++;
+            `uvm_error("SCOREBOARD", msg);
+          end
         end
-        $display("----------------------------------------------------------------------------------------------------------");
-      end
+      compare_cnt++;
     end
-  endtask
+  endfunction
 
+  function void check_phase(uvm_phase phase);
+    super.check_phase(phase);
+    if (errors != 0 || compare_cnt != expected_cnt)
+      `uvm_fatal(get_type_name(), $sformatf("UVM BB GPIO check failed: compared=%0d expected=%0d errors=%0d",
+                                            compare_cnt, expected_cnt, errors))
+  endfunction
+
+  function void report_phase(uvm_phase phase);
+    super.report_phase(phase);
+    $display("Peripheral uvm BB GPIO PASS (%0d transactions)", compare_cnt);
+  endfunction
 endclass

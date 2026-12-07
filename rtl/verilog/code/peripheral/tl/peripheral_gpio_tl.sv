@@ -11,10 +11,10 @@
 //                                                                            //
 //              Peripheral-GPIO for MPSoC                                     //
 //              General Purpose Input Output for MPSoC                        //
-//              WishBone Bus Interface                                        //
+//              TileLink TL-UL Bus Interface                                  //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
-// Copyright (c) 2018-2019 by the author(s)
+// Copyright (c) 2018-2025 by the author(s)
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -36,671 +36,292 @@
 //
 ////////////////////////////////////////////////////////////////////////////////
 // Author(s):
-//   Francisco Javier Reina Campo <pacoreinacampo@queenfield.tech>
+//   Paco Reina Campo <pacoreinacampo@queenfield.tech>
+
+import peripheral_tl_pkg::*;
 
 module peripheral_gpio_tl #(
-  parameter TL_DATA_WIDTH         = 32,
-  parameter TL_ADDR_WIDTH         = 8,
-  parameter GPIO_WIDTH            = 32,
-  parameter USE_IO_PAD_CLK        = "DISABLED",
-  parameter REGISTER_GPIO_OUTPUTS = "DISABLED",
-  parameter REGISTER_GPIO_INPUTS  = "DISABLED"
+  parameter ADDR_WIDTH   = TL_ADDR_WIDTH,
+  parameter DATA_WIDTH   = TL_DATA_WIDTH,
+  parameter MASK_WIDTH   = DATA_WIDTH / 8,
+  parameter SIZE_WIDTH   = TL_SIZE_WIDTH,
+  parameter SOURCE_WIDTH = TL_SOURCE_WIDTH
 ) (
-  // WISHBONE Interface
-  input                      tl_clk_i,  // Clock
-  input                      tl_rst_i,  // Reset
-  input                      tl_cyc_i,  // cycle valid input
-  input  [TL_ADDR_WIDTH-1:0] tl_adr_i,  // address bus inputs
-  input  [TL_DATA_WIDTH-1:0] tl_dat_i,  // input data bus
-  input  [              3:0] tl_sel_i,  // byte select inputs
-  input                      tl_we_i,   // indicates write transfer
-  input                      tl_stb_i,  // strobe input
-  output [TL_DATA_WIDTH-1:0] tl_dat_o,  // output data bus
-  output                     tl_ack_o,  // normal termination
-  output                     tl_err_o,  // termination w/ error
-  output                     tl_inta_o, // Interrupt request output
+  // Global Signals
+  input                         clk,
+  input                         rst_n,
 
-  // Auxiliary Inputs Interface
-  input [GPIO_WIDTH-1:0] aux_i,  // Auxiliary inputs
+  // Channel A (Master -> Slave)
+  input                         a_valid,
+  output                        a_ready,
+  input      [             2:0] a_opcode,
+  input      [             2:0] a_param,
+  input      [  SIZE_WIDTH-1:0] a_size,
+  input      [SOURCE_WIDTH-1:0] a_source,
+  input      [  ADDR_WIDTH-1:0] a_address,
+  input      [  MASK_WIDTH-1:0] a_mask,
+  input      [  DATA_WIDTH-1:0] a_data,
+  input                         a_corrupt,
+
+  // Channel D (Slave -> Master)
+  output reg                    d_valid,
+  input                         d_ready,
+  output reg [             2:0] d_opcode,
+  output reg [             1:0] d_param,
+  output reg [  SIZE_WIDTH-1:0] d_size,
+  output reg [SOURCE_WIDTH-1:0] d_source,
+  output reg                    d_sink,
+  output reg                    d_denied,
+  output reg [  DATA_WIDTH-1:0] d_data,
+  output reg                    d_corrupt,
+
+  // Interrupt
+  output reg                    irq_o,
 
   // External GPIO Interface
-  input [GPIO_WIDTH-1:0] ext_pad_i,  // GPIO Inputs
-
-  output [GPIO_WIDTH-1:0] ext_pad_o,   // GPIO Outputs
-  output [GPIO_WIDTH-1:0] ext_padoe_o  // GPIO output drivers enables
+  input      [  DATA_WIDTH-1:0] gpio_i,
+  output reg [  DATA_WIDTH-1:0] gpio_o,
+  output reg [  DATA_WIDTH-1:0] gpio_oe
 );
 
   //////////////////////////////////////////////////////////////////////////////
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
-  // Strict 32-bit WISHBONE access
+  localparam [3:0] REG_MODE      = 4'd0;  // 0x00
+  localparam [3:0] REG_DIRECTION = 4'd1;  // 0x04
+  localparam [3:0] REG_OUTPUT    = 4'd2;  // 0x08
+  localparam [3:0] REG_INPUT     = 4'd3;  // 0x0C
+  localparam [3:0] REG_TR_TYPE   = 4'd4;  // 0x10
+  localparam [3:0] REG_TR_LVL0   = 4'd5;  // 0x14
+  localparam [3:0] REG_TR_LVL1   = 4'd6;  // 0x18
+  localparam [3:0] REG_TR_STAT   = 4'd7;  // 0x1C
+  localparam [3:0] REG_IRQ_ENA   = 4'd8;  // 0x20
 
-  // If this one is defined, all WISHBONE accesses must be 32-bit. If it is
-  // not defined, err_o is asserted whenever 8- or 16-bit access is made.
-  // Undefine it if you need to save some area.
-
-  // By default it is defined.
-  `define GPIO_STRICT_32BIT_ACCESS 1
-
-  // WISHBONE address bits used for full decoding of GPIO registers.
-  `define GPIO_ADDRHH 7
-  `define GPIO_ADDRHL 6
-  `define GPIO_ADDRLH 1
-  `define GPIO_ADDRLL 0
-
-  // Bits of WISHBONE address used for partial decoding of GPIO registers.
-
-  // Default 5:2.
-  `define GPIO_OFS_BITS `GPIO_ADDRHL-1:`GPIO_ADDRLH+1
-
-  // Addresses of GPIO registers
-
-  // To comply with GPIO IP core specification document they must go from
-  // address 0 to address 0x18 in the following order: RGPIO_IN, RGPIO_OUT,
-  // RGPIO_OE, RGPIO_INTE, RGPIO_PTRIG, RGPIO_AUX and RGPIO_CTRL
-
-  // If particular register is not needed, it's address definition can be omitted
-  // and the register will not be implemented. Instead a fixed default value will
-  // be used.
-  `define GPIO_RGPIO_IN 4'h0  // Address 0x00
-  `define GPIO_RGPIO_OUT 4'h1  // Address 0x04
-  `define GPIO_RGPIO_OE 4'h2  // Address 0x08
-  `define GPIO_RGPIO_INTE 4'h3  // Address 0x0c
-  `define GPIO_RGPIO_PTRIG 4'h4  // Address 0x10
-  `define GPIO_RGPIO_AUX 4'h5  // Address 0x14
-  `define GPIO_RGPIO_CTRL 4'h6  // Address 0x18
-  `define GPIO_RGPIO_INTS 4'h7  // Address 0x1c
-
-  // Default values for unimplemented GPIO registers
-  `define GPIO_DEF_RGPIO_IN {GPIO_WIDTH{1'b0}}
-  `define GPIO_DEF_RGPIO_OUT {GPIO_WIDTH{1'b0}}
-  `define GPIO_DEF_RGPIO_OE {GPIO_WIDTH{1'b0}}
-  `define GPIO_DEF_RGPIO_INTE {GPIO_WIDTH{1'b0}}
-  `define GPIO_DEF_RGPIO_PTRIG {GPIO_WIDTH{1'b0}}
-  `define GPIO_DEF_RGPIO_AUX {GPIO_WIDTH{1'b0}}
-  `define GPIO_DEF_RGPIO_CTRL {GPIO_WIDTH{1'b0}}
-  `define GPIO_DEF_RGPIO_ECLK {GPIO_WIDTH{1'b0}}
-  `define GPIO_DEF_RGPIO_NEC {GPIO_WIDTH{1'b0}}
-
-  // RGPIO_CTRL bits
-
-  // To comply with the GPIO IP core specification document they must go from
-  // bit 0 to bit 1 in the following order: INTE, INT
-  `define GPIO_RGPIO_CTRL_INTE 0
-  `define GPIO_RGPIO_CTRL_INTS 1
+  localparam INPUT_STAGES = 2;
 
   //////////////////////////////////////////////////////////////////////////////
   // Variables
   //////////////////////////////////////////////////////////////////////////////
 
-  // GPIO Input Register (or no register)
-`ifdef GPIO_RGPIO_IN
-  reg [GPIO_WIDTH-1:0] rgpio_in;  // RGPIO_IN register
-`else
-  wire [GPIO_WIDTH-1:0] rgpio_in;  // No register
-`endif
+  wire [           3:0] reg_idx;
+  wire                  addr_oob;
 
-  // GPIO Output Register (or no register)
-`ifdef GPIO_RGPIO_OUT
-  reg [GPIO_WIDTH-1:0] rgpio_out;  // RGPIO_OUT register
-`else
-  wire [GPIO_WIDTH-1:0] rgpio_out;  // No register
-`endif
+  // Control registers
+  reg  [DATA_WIDTH-1:0] mode_reg;
+  reg  [DATA_WIDTH-1:0] dir_reg;
+  reg  [DATA_WIDTH-1:0] out_reg;
+  reg  [DATA_WIDTH-1:0] in_reg;
+  reg  [DATA_WIDTH-1:0] tr_type_reg;
+  reg  [DATA_WIDTH-1:0] tr_lvl0_reg;
+  reg  [DATA_WIDTH-1:0] tr_lvl1_reg;
+  reg  [DATA_WIDTH-1:0] tr_stat_reg;
+  reg  [DATA_WIDTH-1:0] irq_ena_reg;
 
-  // GPIO Output Driver Enable Register (or no register)
-`ifdef GPIO_RGPIO_OE
-  reg [GPIO_WIDTH-1:0] rgpio_oe;  // RGPIO_OE register
-`else
-  wire [GPIO_WIDTH-1:0] rgpio_oe;  // No register
-`endif
+  // Trigger registers
+  reg  [DATA_WIDTH-1:0] tr_in_dly_reg;
+  reg  [DATA_WIDTH-1:0] tr_rising_edge_reg;
+  reg  [DATA_WIDTH-1:0] tr_falling_edge_reg;
+  reg  [DATA_WIDTH-1:0] tr_status;
 
-  // GPIO Interrupt Enable Register (or no register)
-`ifdef GPIO_RGPIO_INTE
-  reg [GPIO_WIDTH-1:0] rgpio_inte;  // RGPIO_INTE register
-`else
-  wire [GPIO_WIDTH-1:0] rgpio_inte;  // No register
-`endif
+  // Input synchroniser stages
+  reg  [DATA_WIDTH-1:0] input_regs [0:INPUT_STAGES-1];
 
-  // GPIO Positive edge Triggered Register (or no register)
-`ifdef GPIO_RGPIO_PTRIG
-  reg [GPIO_WIDTH-1:0] rgpio_ptrig;  // RGPIO_PTRIG register
-`else
-  wire [GPIO_WIDTH-1:0] rgpio_ptrig;  // No register
-`endif
+  integer n;
 
-  // GPIO Auxiliary select Register (or no register)
-`ifdef GPIO_RGPIO_AUX
-  reg [GPIO_WIDTH-1:0] rgpio_aux;  // RGPIO_AUX register
-`else
-  wire [GPIO_WIDTH-1:0] rgpio_aux;  // No register
-`endif
+  //////////////////////////////////////////////////////////////////////////////
+  // Functions
+  //////////////////////////////////////////////////////////////////////////////
 
-  // GPIO Control Register (or no register)
-`ifdef GPIO_RGPIO_CTRL
-  reg [1:0] rgpio_ctrl;  // RGPIO_CTRL register
-`else
-  wire [1:0] rgpio_ctrl;  // No register
-`endif
+  function automatic [DATA_WIDTH-1:0] apply_mask;
+    input [DATA_WIDTH-1:0] orig_val;
+    input [DATA_WIDTH-1:0] new_val;
+    input [MASK_WIDTH-1:0] mask_i;
+    integer idx;
+    begin
+      for (idx = 0; idx < MASK_WIDTH; idx = idx + 1) begin
+        apply_mask[idx*8 +: 8] = mask_i[idx] ? new_val[idx*8 +: 8] : orig_val[idx*8 +: 8];
+      end
+    end
+  endfunction
 
-  // GPIO Interrupt Status Register (or no register)
-`ifdef GPIO_RGPIO_INTS
-  reg [GPIO_WIDTH-1:0] rgpio_ints;  // RGPIO_INTS register
-`else
-  wire [GPIO_WIDTH-1:0] rgpio_ints;  // No register
-`endif
-
-  // GPIO Enable Clock  Register (or no register)
-`ifdef GPIO_RGPIO_ECLK
-  reg [GPIO_WIDTH-1:0] rgpio_eclk;  // RGPIO_ECLK register
-`else
-  wire [GPIO_WIDTH-1:0] rgpio_eclk;  // No register
-`endif
-
-  // GPIO Active Negative Edge  Register (or no register)
-`ifdef GPIO_RGPIO_NEC
-  reg [GPIO_WIDTH-1:0] rgpio_nec;  // RGPIO_NEC register
-`else
-  wire [GPIO_WIDTH-1:0] rgpio_nec;  // No register
-`endif
-
-  reg  [   GPIO_WIDTH-1:0] ext_pad_s;
-
-  // Internal wires & regs
-  wire                     rgpio_out_sel;  // RGPIO_OUT select
-  wire                     rgpio_oe_sel;  // RGPIO_OE select
-  wire                     rgpio_inte_sel;  // RGPIO_INTE select
-  wire                     rgpio_ptrig_sel;  // RGPIO_PTRIG select
-  wire                     rgpio_aux_sel;  // RGPIO_AUX select
-  wire                     rgpio_ctrl_sel;  // RGPIO_CTRL select
-  wire                     rgpio_ints_sel;  // RGPIO_INTS select
-  wire                     rgpio_eclk_sel;
-  wire                     rgpio_nec_sel;
-  wire                     full_decoding;  // Full address decoding qualification
-  wire [GPIO_WIDTH   -1:0] in_muxed;  // Muxed inputs
-  wire                     tl_ack;  // TL Acknowledge
-  wire                     tl_err;  // TL Error
-  wire                     tl_inta;  // TL Interrupt
-  reg  [TL_DATA_WIDTH-1:0] tl_dat;  // TL Data out
-  reg                      tl_ack_s;  // TL Acknowledge
-  reg                      tl_err_s;  // TL Error
-  reg                      tl_inta_s;  // TL Interrupt
-  reg  [TL_DATA_WIDTH-1:0] tl_dat_s;  // TL Data out
-
-  wire [GPIO_WIDTH   -1:0] out_pad;  // GPIO Outputs
-
-  // synchronize inputs to system clock
-  reg  [   GPIO_WIDTH-1:0] sync;
-  reg  [   GPIO_WIDTH-1:0] ext_pad_sync;
-
-  // GPIO Outputs
-  reg  [   GPIO_WIDTH-1:0] ext_pad_g;
+  function automatic [DATA_WIDTH-1:0] apply_w1c;
+    input [DATA_WIDTH-1:0] orig_val;
+    input [DATA_WIDTH-1:0] new_val;
+    input [MASK_WIDTH-1:0] mask_i;
+    integer idx;
+    begin
+      for (idx = 0; idx < MASK_WIDTH; idx = idx + 1) begin
+        apply_w1c[idx*8 +: 8] = mask_i[idx] ? (orig_val[idx*8 +: 8] & ~new_val[idx*8 +: 8]) : orig_val[idx*8 +: 8];
+      end
+    end
+  endfunction
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  // All WISHBONE transfer terminations are successful except when:
-  // a) full address decoding is enabled and address doesn't match
-  //    any of the GPIO registers
-  // b) tl_sel_i evaluation is enabled and one of the tl_sel_i inputs is zero
+  assign reg_idx  = a_address[5:2];
+  assign addr_oob = (a_address[ADDR_WIDTH-1:6] != {ADDR_WIDTH-6{1'b0}}) || (a_address[5:2] > REG_IRQ_ENA);
+  assign a_ready  = !d_valid;
 
-  // TL Acknowledge
-  assign tl_ack = tl_cyc_i & tl_stb_i & !tl_err_s;
+  // TileLink TL-UL Channel A/D Handler & Register File
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      d_valid     <= 1'b0;
+      d_opcode    <= TL_D_ACCESS_ACK;
+      d_param     <= 2'b00;
+      d_size      <= {SIZE_WIDTH{1'b0}};
+      d_source    <= {SOURCE_WIDTH{1'b0}};
+      d_sink      <= 1'b0;
+      d_denied    <= 1'b0;
+      d_data      <= {DATA_WIDTH{1'b0}};
+      d_corrupt   <= 1'b0;
 
-  always @(posedge tl_clk_i or posedge tl_rst_i) begin
-    if (tl_rst_i) begin
-      tl_ack_s <= 1'b0;
+      mode_reg    <= {DATA_WIDTH{1'b0}};
+      dir_reg     <= {DATA_WIDTH{1'b0}};
+      out_reg     <= {DATA_WIDTH{1'b0}};
+      tr_type_reg <= {DATA_WIDTH{1'b0}};
+      tr_lvl0_reg <= {DATA_WIDTH{1'b0}};
+      tr_lvl1_reg <= {DATA_WIDTH{1'b0}};
+      tr_stat_reg <= {DATA_WIDTH{1'b0}};
+      irq_ena_reg <= {DATA_WIDTH{1'b0}};
     end else begin
-      tl_ack_s <= tl_ack & ~tl_ack_s & (!tl_err);
+      tr_stat_reg <= tr_stat_reg | tr_status;
+
+      if (d_valid && d_ready) begin
+        d_valid <= 1'b0;
+      end
+
+      if (a_valid && a_ready) begin
+        d_valid  <= 1'b1;
+        d_param  <= 2'b00;
+        d_size   <= a_size;
+        d_source <= a_source;
+        d_sink   <= 1'b0;
+
+        case (a_opcode)
+          TL_A_PUT_FULL_DATA,
+          TL_A_PUT_PARTIAL_DATA: begin
+            d_opcode  <= TL_D_ACCESS_ACK;
+            d_data    <= {DATA_WIDTH{1'b0}};
+            d_corrupt <= 1'b0;
+            if (addr_oob || a_corrupt) begin
+              d_denied <= 1'b1;
+            end else begin
+              d_denied <= 1'b0;
+              case (reg_idx)
+                REG_MODE:      mode_reg    <= apply_mask(mode_reg, a_data, a_mask);
+                REG_DIRECTION: dir_reg     <= apply_mask(dir_reg, a_data, a_mask);
+                REG_OUTPUT,
+                REG_INPUT:     out_reg     <= apply_mask(out_reg, a_data, a_mask);
+                REG_TR_TYPE:   tr_type_reg <= apply_mask(tr_type_reg, a_data, a_mask);
+                REG_TR_LVL0:   tr_lvl0_reg <= apply_mask(tr_lvl0_reg, a_data, a_mask);
+                REG_TR_LVL1:   tr_lvl1_reg <= apply_mask(tr_lvl1_reg, a_data, a_mask);
+                REG_TR_STAT:   tr_stat_reg <= apply_w1c(tr_stat_reg, a_data, a_mask) | tr_status;
+                REG_IRQ_ENA:   irq_ena_reg <= apply_mask(irq_ena_reg, a_data, a_mask);
+                default: ;
+              endcase
+            end
+          end
+
+          TL_A_GET: begin
+            d_opcode <= TL_D_ACCESS_ACK_DATA;
+            if (addr_oob || a_corrupt) begin
+              d_denied  <= 1'b1;
+              d_corrupt <= 1'b1;
+              d_data    <= {DATA_WIDTH{1'b0}};
+            end else begin
+              d_denied  <= 1'b0;
+              d_corrupt <= 1'b0;
+              case (reg_idx)
+                REG_MODE:      d_data <= mode_reg;
+                REG_DIRECTION: d_data <= dir_reg;
+                REG_OUTPUT:    d_data <= out_reg;
+                REG_INPUT:     d_data <= in_reg;
+                REG_TR_TYPE:   d_data <= tr_type_reg;
+                REG_TR_LVL0:   d_data <= tr_lvl0_reg;
+                REG_TR_LVL1:   d_data <= tr_lvl1_reg;
+                REG_TR_STAT:   d_data <= tr_stat_reg;
+                REG_IRQ_ENA:   d_data <= irq_ena_reg;
+                default:       d_data <= {DATA_WIDTH{1'b0}};
+              endcase
+            end
+          end
+
+          default: begin
+            d_opcode  <= TL_D_ACCESS_ACK;
+            d_denied  <= 1'b1;
+            d_corrupt <= 1'b0;
+            d_data    <= {DATA_WIDTH{1'b0}};
+          end
+        endcase
+      end
     end
   end
 
-  assign tl_ack_o = tl_ack_s;
-
-  // TL Error
-`ifdef GPIO_STRICT_32BIT_ACCESS
-  assign tl_err = tl_cyc_i & tl_stb_i & (!full_decoding | (tl_sel_i != 4'b1111));
-`else
-  assign tl_err = tl_cyc_i & tl_stb_i & !full_decoding;
-`endif
-
-  always @(posedge tl_clk_i or posedge tl_rst_i) begin
-    if (tl_rst_i) begin
-      tl_err_s <= 1'b0;
+  // Input synchroniser stages
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      for (n = 0; n < INPUT_STAGES; n = n + 1) begin
+        input_regs[n] <= {DATA_WIDTH{1'b0}};
+      end
+      in_reg <= {DATA_WIDTH{1'b0}};
     end else begin
-      tl_err_s <= tl_err & ~tl_err_s;
-    end
-  end
-
-  assign tl_err_o = tl_err_s;
-
-  // Full address decoder
-`ifdef GPIO_FULL_DECODE
-  assign full_decoding = (tl_adr_i[`GPIO_ADDRHH:`GPIO_ADDRHL] == {`GPIO_ADDRHH - `GPIO_ADDRHL + 1{1'b0}}) & (tl_adr_i[`GPIO_ADDRLH:`GPIO_ADDRLL] == {`GPIO_ADDRLH - `GPIO_ADDRLL + 1{1'b0}});
-`else
-  assign full_decoding = 1'b1;
-`endif
-
-  // GPIO registers address decoder
-`ifdef GPIO_RGPIO_OUT
-  assign rgpio_out_sel = tl_cyc_i & tl_stb_i & (tl_adr_i[`GPIO_OFS_BITS] == `GPIO_RGPIO_OUT) & full_decoding;
-`endif
-`ifdef GPIO_RGPIO_OE
-  assign rgpio_oe_sel = tl_cyc_i & tl_stb_i & (tl_adr_i[`GPIO_OFS_BITS] == `GPIO_RGPIO_OE) & full_decoding;
-`endif
-`ifdef GPIO_RGPIO_INTE
-  assign rgpio_inte_sel = tl_cyc_i & tl_stb_i & (tl_adr_i[`GPIO_OFS_BITS] == `GPIO_RGPIO_INTE) & full_decoding;
-`endif
-`ifdef GPIO_RGPIO_PTRIG
-  assign rgpio_ptrig_sel = tl_cyc_i & tl_stb_i & (tl_adr_i[`GPIO_OFS_BITS] == `GPIO_RGPIO_PTRIG) & full_decoding;
-`endif
-`ifdef GPIO_RGPIO_AUX
-  assign rgpio_aux_sel = tl_cyc_i & tl_stb_i & (tl_adr_i[`GPIO_OFS_BITS] == `GPIO_RGPIO_AUX) & full_decoding;
-`endif
-`ifdef GPIO_RGPIO_CTRL
-  assign rgpio_ctrl_sel = tl_cyc_i & tl_stb_i & (tl_adr_i[`GPIO_OFS_BITS] == `GPIO_RGPIO_CTRL) & full_decoding;
-`endif
-`ifdef GPIO_RGPIO_INTS
-  assign rgpio_ints_sel = tl_cyc_i & tl_stb_i & (tl_adr_i[`GPIO_OFS_BITS] == `GPIO_RGPIO_INTS) & full_decoding;
-`endif
-`ifdef GPIO_RGPIO_ECLK
-  assign rgpio_eclk_sel = tl_cyc_i & tl_stb_i & (tl_adr_i[`GPIO_OFS_BITS] == `GPIO_RGPIO_ECLK) & full_decoding;
-`endif
-`ifdef GPIO_RGPIO_NEC
-  assign rgpio_nec_sel = tl_cyc_i & tl_stb_i & (tl_adr_i[`GPIO_OFS_BITS] == `GPIO_RGPIO_NEC) & full_decoding;
-`endif
-
-  // Write to RGPIO_CTRL or update of RGPIO_CTRL[INT] bit
-`ifdef GPIO_RGPIO_CTRL
-  always @(posedge tl_clk_i or posedge tl_rst_i) begin
-    if (tl_rst_i) begin
-      rgpio_ctrl <= 2'b0;
-    end else if (rgpio_ctrl_sel && tl_we_i) begin
-      rgpio_ctrl <= tl_dat_i[1:0];
-    end else if (rgpio_ctrl[`GPIO_RGPIO_CTRL_INTE]) begin
-      rgpio_ctrl[`GPIO_RGPIO_CTRL_INTS] <= rgpio_ctrl[`GPIO_RGPIO_CTRL_INTS] | tl_inta_s;
-    end
-  end
-`else
-  assign rgpio_ctrl = 2'h01;  // RGPIO_CTRL[EN] = 1
-`endif
-
-  // Write to RGPIO_OUT
-`ifdef GPIO_RGPIO_OUT
-  always @(posedge tl_clk_i or posedge tl_rst_i) begin
-    if (tl_rst_i) begin
-      rgpio_out <= {GPIO_WIDTH{1'b0}};
-    end else if (rgpio_out_sel && tl_we_i) begin
-`ifdef GPIO_STRICT_32BIT_ACCESS
-      rgpio_out <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-`ifdef GPIO_TL_BYTES4
-      if (tl_sel_i[3] == 1'b1) rgpio_out[GPIO_WIDTH-1:24] <= tl_dat_i[GPIO_WIDTH-1:24];
-      if (tl_sel_i[2] == 1'b1) rgpio_out[23:16] <= tl_dat_i[23:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_out[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_out[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES3
-      if (tl_sel_i[2] == 1'b1) rgpio_out[GPIO_WIDTH-1:16] <= tl_dat_i[GPIO_WIDTH-1:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_out[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_out[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES2
-      if (tl_sel_i[1] == 1'b1) rgpio_out[GPIO_WIDTH-1:8] <= tl_dat_i[GPIO_WIDTH-1:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_out[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES1
-      if (tl_sel_i[0] == 1'b1) rgpio_out[GPIO_WIDTH-1:0] <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-    end
-  end
-`else
-  assign rgpio_out = `GPIO_DEF_RGPIO_OUT;  // RGPIO_OUT = 0x0
-`endif
-
-  // Write to RGPIO_OE.
-`ifdef GPIO_RGPIO_OE
-  always @(posedge tl_clk_i or posedge tl_rst_i)
-    if (tl_rst_i) begin
-      rgpio_oe <= {GPIO_WIDTH{1'b0}};
-    end else if (rgpio_oe_sel && tl_we_i) begin
-`ifdef GPIO_STRICT_32BIT_ACCESS
-      rgpio_oe <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-`ifdef GPIO_TL_BYTES4
-      if (tl_sel_i[3] == 1'b1) rgpio_oe[GPIO_WIDTH-1:24] <= tl_dat_i[GPIO_WIDTH-1:24];
-      if (tl_sel_i[2] == 1'b1) rgpio_oe[23:16] <= tl_dat_i[23:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_oe[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_oe[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES3
-      if (tl_sel_i[2] == 1'b1) rgpio_oe[GPIO_WIDTH-1:16] <= tl_dat_i[GPIO_WIDTH-1:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_oe[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_oe[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES2
-      if (tl_sel_i[1] == 1'b1) rgpio_oe[GPIO_WIDTH-1:8] <= tl_dat_i[GPIO_WIDTH-1:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_oe[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES1
-      if (tl_sel_i[0] == 1'b1) rgpio_oe[GPIO_WIDTH-1:0] <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-    end
-`else
-  assign rgpio_oe = `GPIO_DEF_RGPIO_OE;  // RGPIO_OE = 0x0
-`endif
-
-  // Write to RGPIO_INTE
-`ifdef GPIO_RGPIO_INTE
-  always @(posedge tl_clk_i or posedge tl_rst_i) begin
-    if (tl_rst_i) begin
-      rgpio_inte <= {GPIO_WIDTH{1'b0}};
-    end else if (rgpio_inte_sel && tl_we_i) begin
-`ifdef GPIO_STRICT_32BIT_ACCESS
-      rgpio_inte <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-`ifdef GPIO_TL_BYTES4
-      if (tl_sel_i[3] == 1'b1) rgpio_inte[GPIO_WIDTH-1:24] <= tl_dat_i[GPIO_WIDTH-1:24];
-      if (tl_sel_i[2] == 1'b1) rgpio_inte[23:16] <= tl_dat_i[23:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_inte[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_inte[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES3
-      if (tl_sel_i[2] == 1'b1) rgpio_inte[GPIO_WIDTH-1:16] <= tl_dat_i[GPIO_WIDTH-1:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_inte[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_inte[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES2
-      if (tl_sel_i[1] == 1'b1) rgpio_inte[GPIO_WIDTH-1:8] <= tl_dat_i[GPIO_WIDTH-1:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_inte[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES1
-      if (tl_sel_i[0] == 1'b1) rgpio_inte[GPIO_WIDTH-1:0] <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-    end
-  end
-`else
-  assign rgpio_inte = `GPIO_DEF_RGPIO_INTE;  // RGPIO_INTE = 0x0
-`endif
-
-  // Write to RGPIO_PTRIG
-`ifdef GPIO_RGPIO_PTRIG
-  always @(posedge tl_clk_i or posedge tl_rst_i) begin
-    if (tl_rst_i) begin
-      rgpio_ptrig <= {GPIO_WIDTH{1'b0}};
-    end else if (rgpio_ptrig_sel && tl_we_i) begin
-`ifdef GPIO_STRICT_32BIT_ACCESS
-      rgpio_ptrig <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-`ifdef GPIO_TL_BYTES4
-      if (tl_sel_i[3] == 1'b1) rgpio_ptrig[GPIO_WIDTH-1:24] <= tl_dat_i[GPIO_WIDTH-1:24];
-      if (tl_sel_i[2] == 1'b1) rgpio_ptrig[23:16] <= tl_dat_i[23:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_ptrig[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_ptrig[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES3
-      if (tl_sel_i[2] == 1'b1) rgpio_ptrig[GPIO_WIDTH-1:16] <= tl_dat_i[GPIO_WIDTH-1:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_ptrig[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_ptrig[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES2
-      if (tl_sel_i[1] == 1'b1) rgpio_ptrig[GPIO_WIDTH-1:8] <= tl_dat_i[GPIO_WIDTH-1:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_ptrig[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES1
-      if (tl_sel_i[0] == 1'b1) rgpio_ptrig[GPIO_WIDTH-1:0] <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-    end
-  end
-`else
-  assign rgpio_ptrig = `GPIO_DEF_RGPIO_PTRIG;  // RGPIO_PTRIG = 0x0
-`endif
-
-  // Write to RGPIO_AUX
-`ifdef GPIO_RGPIO_AUX
-  always @(posedge tl_clk_i or posedge tl_rst_i) begin
-    if (tl_rst_i) begin
-      rgpio_aux <= {GPIO_WIDTH{1'b0}};
-    end else if (rgpio_aux_sel && tl_we_i) begin
-`ifdef GPIO_STRICT_32BIT_ACCESS
-      rgpio_aux <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-`ifdef GPIO_TL_BYTES4
-      if (tl_sel_i[3] == 1'b1) rgpio_aux[GPIO_WIDTH-1:24] <= tl_dat_i[GPIO_WIDTH-1:24];
-      if (tl_sel_i[2] == 1'b1) rgpio_aux[23:16] <= tl_dat_i[23:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_aux[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_aux[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES3
-      if (tl_sel_i[2] == 1'b1) rgpio_aux[GPIO_WIDTH-1:16] <= tl_dat_i[GPIO_WIDTH-1:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_aux[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_aux[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES2
-      if (tl_sel_i[1] == 1'b1) rgpio_aux[GPIO_WIDTH-1:8] <= tl_dat_i[GPIO_WIDTH-1:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_aux[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES1
-      if (tl_sel_i[0] == 1'b1) rgpio_aux[GPIO_WIDTH-1:0] <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-    end
-  end
-`else
-  assign rgpio_aux = `GPIO_DEF_RGPIO_AUX;  // RGPIO_AUX = 0x0
-`endif
-
-  // Write to RGPIO_ECLK
-`ifdef GPIO_RGPIO_ECLK
-  always @(posedge tl_clk_i or posedge tl_rst_i) begin
-    if (tl_rst_i) begin
-      rgpio_eclk <= {GPIO_WIDTH{1'b0}};
-    end else if (rgpio_eclk_sel && tl_we_i) begin
-`ifdef GPIO_STRICT_32BIT_ACCESS
-      rgpio_eclk <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-`ifdef GPIO_TL_BYTES4
-      if (tl_sel_i[3] == 1'b1) rgpio_eclk[GPIO_WIDTH-1:24] <= tl_dat_i[GPIO_WIDTH-1:24];
-      if (tl_sel_i[2] == 1'b1) rgpio_eclk[23:16] <= tl_dat_i[23:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_eclk[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_eclk[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES3
-      if (tl_sel_i[2] == 1'b1) rgpio_eclk[GPIO_WIDTH-1:16] <= tl_dat_i[GPIO_WIDTH-1:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_eclk[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_eclk[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES2
-      if (tl_sel_i[1] == 1'b1) rgpio_eclk[GPIO_WIDTH-1:8] <= tl_dat_i[GPIO_WIDTH-1:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_eclk[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES1
-      if (tl_sel_i[0] == 1'b1) rgpio_eclk[GPIO_WIDTH-1:0] <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-    end
-  end
-`else
-  assign rgpio_eclk = `GPIO_DEF_RGPIO_ECLK;  // RGPIO_ECLK = 0x0
-`endif
-
-  // Write to RGPIO_NEC
-`ifdef GPIO_RGPIO_NEC
-  always @(posedge tl_clk_i or posedge tl_rst_i) begin
-    if (tl_rst_i) begin
-      rgpio_nec <= {GPIO_WIDTH{1'b0}};
-    end else if (rgpio_nec_sel && tl_we_i) begin
-`ifdef GPIO_STRICT_32BIT_ACCESS
-      rgpio_nec <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-`ifdef GPIO_TL_BYTES4
-      if (tl_sel_i[3] == 1'b1) rgpio_nec[GPIO_WIDTH-1:24] <= tl_dat_i[GPIO_WIDTH-1:24];
-      if (tl_sel_i[2] == 1'b1) rgpio_nec[23:16] <= tl_dat_i[23:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_nec[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_nec[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES3
-      if (tl_sel_i[2] == 1'b1) rgpio_nec[GPIO_WIDTH-1:16] <= tl_dat_i[GPIO_WIDTH-1:16];
-      if (tl_sel_i[1] == 1'b1) rgpio_nec[15:8] <= tl_dat_i[15:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_nec[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES2
-      if (tl_sel_i[1] == 1'b1) rgpio_nec[GPIO_WIDTH-1:8] <= tl_dat_i[GPIO_WIDTH-1:8];
-      if (tl_sel_i[0] == 1'b1) rgpio_nec[7:0] <= tl_dat_i[7:0];
-`endif
-`ifdef GPIO_TL_BYTES1
-      if (tl_sel_i[0] == 1'b1) rgpio_nec[GPIO_WIDTH-1:0] <= tl_dat_i[GPIO_WIDTH-1:0];
-`endif
-    end
-  end
-`else
-  assign rgpio_nec = `GPIO_DEF_RGPIO_NEC;  // RGPIO_NEC = 0x0
-`endif
-
-  generate
-    if (REGISTER_GPIO_INPUTS == "ENABLED") begin
-      // synchronize inputs to system clock
-      always @(posedge tl_clk_i or posedge tl_rst_i) begin
-        if (tl_rst_i) begin
-          sync         <= {GPIO_WIDTH{1'b0}};
-          ext_pad_sync <= {GPIO_WIDTH{1'b0}};
+      for (n = 0; n < INPUT_STAGES; n = n + 1) begin
+        if (n == 0) begin
+          input_regs[n] <= gpio_i;
         end else begin
-          sync         <= ext_pad_i;
-          ext_pad_sync <= sync;
-        end
-        ext_pad_s = ext_pad_sync;
-      end  // if (REGISTER_GPIO_INPUTS=="ENABLED")
-    end else begin
-      // Pass straight through
-      assign ext_pad_s = ext_pad_i;
-    end
-  endgenerate
-
-  // Latch into RGPIO_IN
-`ifdef GPIO_RGPIO_IN
-  always @(posedge tl_clk_i or posedge tl_rst_i) begin
-    if (tl_rst_i) begin
-      rgpio_in <= {GPIO_WIDTH{1'b0}};
-    end else begin
-      rgpio_in <= in_muxed;
-    end
-  end
-`else
-  assign rgpio_in = in_muxed;
-`endif
-
-  assign in_muxed = ext_pad_s;
-
-  // Mux all registers when doing a read of GPIO registers
-  always @(tl_adr_i or rgpio_in or rgpio_out or rgpio_oe or rgpio_inte or rgpio_ptrig or rgpio_aux or rgpio_ctrl or rgpio_ints or rgpio_eclk or rgpio_nec) begin
-    case (tl_adr_i[`GPIO_OFS_BITS])  // synopsys full_case parallel_case
-`ifdef GPIO_RGPIO_OUT
-      `GPIO_RGPIO_OUT: begin
-        tl_dat[TL_DATA_WIDTH-1:0] = rgpio_out;
-      end
-`endif
-`ifdef GPIO_RGPIO_OE
-      `GPIO_RGPIO_OE: begin
-        tl_dat[TL_DATA_WIDTH-1:0] = rgpio_oe;
-      end
-`endif
-`ifdef GPIO_RGPIO_INTE
-      `GPIO_RGPIO_INTE: begin
-        tl_dat[TL_DATA_WIDTH-1:0] = rgpio_inte;
-      end
-`endif
-`ifdef GPIO_RGPIO_PTRIG
-      `GPIO_RGPIO_PTRIG: begin
-        tl_dat[TL_DATA_WIDTH-1:0] = rgpio_ptrig;
-      end
-`endif
-`ifdef GPIO_RGPIO_NEC
-      `GPIO_RGPIO_NEC: begin
-        tl_dat[TL_DATA_WIDTH-1:0] = rgpio_nec;
-      end
-`endif
-`ifdef GPIO_RGPIO_ECLK
-      `GPIO_RGPIO_ECLK: begin
-        tl_dat[TL_DATA_WIDTH-1:0] = rgpio_eclk;
-      end
-`endif
-`ifdef GPIO_RGPIO_AUX
-      `GPIO_RGPIO_AUX: begin
-        tl_dat[TL_DATA_WIDTH-1:0] = rgpio_aux;
-      end
-`endif
-`ifdef GPIO_RGPIO_CTRL
-      `GPIO_RGPIO_CTRL: begin
-        tl_dat[1:0]               = rgpio_ctrl;
-        tl_dat[TL_DATA_WIDTH-1:2] = {TL_DATA_WIDTH - 2{1'b0}};
-      end
-`endif
-`ifdef GPIO_RGPIO_INTS
-      `GPIO_RGPIO_INTS: begin
-        tl_dat[TL_DATA_WIDTH-1:0] = rgpio_ints;
-      end
-`endif
-      default: begin
-        tl_dat[TL_DATA_WIDTH-1:0] = rgpio_in;
-      end
-    endcase
-  end
-
-  always @(posedge tl_clk_i or posedge tl_rst_i) begin
-    if (tl_rst_i) begin
-      tl_dat_s <= {TL_DATA_WIDTH{1'b0}};
-    end else begin
-      tl_dat_s <= tl_dat;
-    end
-  end
-
-  assign tl_dat_o = tl_dat_s;
-
-  // RGPIO_INTS
-`ifdef GPIO_RGPIO_INTS
-  always @(posedge tl_clk_i or posedge tl_rst_i) begin
-    if (tl_rst_i) begin
-      rgpio_ints <= {GPIO_WIDTH{1'b0}};
-    end else if (rgpio_ints_sel && tl_we_i) begin
-      rgpio_ints <= tl_dat_i[GPIO_WIDTH-1:0];
-    end else if (rgpio_ctrl[`GPIO_RGPIO_CTRL_INTE]) begin
-      rgpio_ints <= (rgpio_ints | ((in_muxed ^ rgpio_in) & ~(in_muxed ^ rgpio_ptrig)) & rgpio_inte);
-    end
-  end
-`else
-  assign rgpio_ints = (rgpio_ints | ((in_muxed ^ rgpio_in) & ~(in_muxed ^ rgpio_ptrig)) & rgpio_inte);
-`endif
-
-  // Generate interrupt request
-  assign tl_inta = |rgpio_ints ? rgpio_ctrl[`GPIO_RGPIO_CTRL_INTE] : 1'b0;
-
-  always @(posedge tl_clk_i or posedge tl_rst_i) begin
-    if (tl_rst_i) begin
-      tl_inta_s <= 1'b0;
-    end else begin
-      tl_inta_s <= tl_inta;
-    end
-  end
-
-  assign tl_inta_o   = tl_inta_s;
-
-  // Output enables are RGPIO_OE bits
-  assign ext_padoe_o = rgpio_oe;
-
-  // Generate GPIO outputs
-  assign out_pad     = rgpio_out & ~rgpio_aux | aux_i & rgpio_aux;
-
-  // Optional registration of GPIO outputs
-  generate
-    if (REGISTER_GPIO_OUTPUTS == "ENABLED") begin
-      always @(posedge tl_clk_i or posedge tl_rst_i) begin
-        if (tl_rst_i) begin
-          ext_pad_g <= {GPIO_WIDTH{1'b0}};
-        end else begin
-          ext_pad_g <= out_pad;
+          input_regs[n] <= input_regs[n-1];
         end
       end
-    end else assign ext_pad_g = out_pad;
-  endgenerate
+      in_reg <= input_regs[INPUT_STAGES-1];
+    end
+  end
 
-  assign ext_pad_o = ext_pad_g;
+  // Push-pull / open-drain outputs
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      gpio_o  <= {DATA_WIDTH{1'b0}};
+      gpio_oe <= {DATA_WIDTH{1'b0}};
+    end else begin
+      for (n = 0; n < DATA_WIDTH; n = n + 1) begin
+        gpio_o[n]  <= mode_reg[n] ? 1'b0 : out_reg[n];
+        gpio_oe[n] <= dir_reg[n] & ~(mode_reg[n] ? out_reg[n] : 1'b0);
+      end
+    end
+  end
+
+  // Trigger edge detection
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      tr_in_dly_reg       <= {DATA_WIDTH{1'b0}};
+      tr_rising_edge_reg  <= {DATA_WIDTH{1'b0}};
+      tr_falling_edge_reg <= {DATA_WIDTH{1'b0}};
+    end else begin
+      tr_in_dly_reg       <= in_reg;
+      tr_rising_edge_reg  <= in_reg & ~tr_in_dly_reg;
+      tr_falling_edge_reg <= tr_in_dly_reg & ~in_reg;
+    end
+  end
+
+  always @(*) begin
+    for (n = 0; n < DATA_WIDTH; n = n + 1) begin
+      if (tr_type_reg[n]) begin
+        tr_status[n] = (tr_lvl0_reg[n] & tr_falling_edge_reg[n]) | (tr_lvl1_reg[n] & tr_rising_edge_reg[n]);
+      end else begin
+        tr_status[n] = (tr_lvl0_reg[n] & ~in_reg[n]) | (tr_lvl1_reg[n] & in_reg[n]);
+      end
+    end
+  end
+
+  // Interrupt output
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      irq_o <= 1'b0;
+    end else begin
+      irq_o <= |(irq_ena_reg & tr_stat_reg);
+    end
+  end
+
 endmodule

@@ -412,55 +412,20 @@ module peripheral_gpio_bb #(
 
   // P2IN Register
   wire [7:0] p2in;
-
-  peripheral_sync_cell_bb sync_cell_p2in_0 (
-    .data_out(p2in[0]),
-    .data_in (p2_din[0] & P2_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p2in_1 (
-    .data_out(p2in[1]),
-    .data_in (p2_din[1] & P2_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p2in_2 (
-    .data_out(p2in[2]),
-    .data_in (p2_din[2] & P2_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p2in_3 (
-    .data_out(p2in[3]),
-    .data_in (p2_din[3] & P2_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p2in_4 (
-    .data_out(p2in[4]),
-    .data_in (p2_din[4] & P2_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p2in_5 (
-    .data_out(p2in[5]),
-    .data_in (p2_din[5] & P2_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p2in_6 (
-    .data_out(p2in[6]),
-    .data_in (p2_din[6] & P2_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p2in_7 (
-    .data_out(p2in[7]),
-    .data_in (p2_din[7] & P2_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
+  reg  [1:0] p2_sync [7:0];
+  genvar     g_p2;
+  generate
+    for (g_p2 = 0; g_p2 < 8; g_p2 = g_p2 + 1) begin : gen_p2_sync
+      always @(posedge mclk or posedge puc_rst) begin
+        if (puc_rst) begin
+          p2_sync[g_p2] <= 2'b00;
+        end else begin
+          p2_sync[g_p2] <= {p2_sync[g_p2][0], p2_din[g_p2] & P2_EN[0]};
+        end
+      end
+      assign p2in[g_p2] = p2_sync[g_p2][1];
+    end
+  endgenerate
 
   // P2OUT Register
   reg  [7:0] p2out;
@@ -557,55 +522,20 @@ module peripheral_gpio_bb #(
 
   // P3IN Register
   wire [7:0] p3in;
-
-  peripheral_sync_cell_bb sync_cell_p3in_0 (
-    .data_out(p3in[0]),
-    .data_in (p3_din[0] & P3_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p3in_1 (
-    .data_out(p3in[1]),
-    .data_in (p3_din[1] & P3_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p3in_2 (
-    .data_out(p3in[2]),
-    .data_in (p3_din[2] & P3_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p3in_3 (
-    .data_out(p3in[3]),
-    .data_in (p3_din[3] & P3_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p3in_4 (
-    .data_out(p3in[4]),
-    .data_in (p3_din[4] & P3_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p3in_5 (
-    .data_out(p3in[5]),
-    .data_in (p3_din[5] & P3_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p3in_6 (
-    .data_out(p3in[6]),
-    .data_in (p3_din[6] & P3_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p3in_7 (
-    .data_out(p3in[7]),
-    .data_in (p3_din[7] & P3_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
+  reg  [1:0] p3_sync [7:0];
+  genvar     g_p3;
+  generate
+    for (g_p3 = 0; g_p3 < 8; g_p3 = g_p3 + 1) begin : gen_p3_sync
+      always @(posedge mclk or posedge puc_rst) begin
+        if (puc_rst) begin
+          p3_sync[g_p3] <= 2'b00;
+        end else begin
+          p3_sync[g_p3] <= {p3_sync[g_p3][0], p3_din[g_p3] & P3_EN[0]};
+        end
+      end
+      assign p3in[g_p3] = p3_sync[g_p3][1];
+    end
+  endgenerate
 
   // P3OUT Register
   reg  [7:0] p3out;
@@ -657,55 +587,20 @@ module peripheral_gpio_bb #(
 
   // P4IN Register
   wire [7:0] p4in;
-
-  peripheral_sync_cell_bb sync_cell_p4in_0 (
-    .data_out(p4in[0]),
-    .data_in (p4_din[0] & P4_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p4in_1 (
-    .data_out(p4in[1]),
-    .data_in (p4_din[1] & P4_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p4in_2 (
-    .data_out(p4in[2]),
-    .data_in (p4_din[2] & P4_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p4in_3 (
-    .data_out(p4in[3]),
-    .data_in (p4_din[3] & P4_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p4in_4 (
-    .data_out(p4in[4]),
-    .data_in (p4_din[4] & P4_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p4in_5 (
-    .data_out(p4in[5]),
-    .data_in (p4_din[5] & P4_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p4in_6 (
-    .data_out(p4in[6]),
-    .data_in (p4_din[6] & P4_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p4in_7 (
-    .data_out(p4in[7]),
-    .data_in (p4_din[7] & P4_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
+  reg  [1:0] p4_sync [7:0];
+  genvar     g_p4;
+  generate
+    for (g_p4 = 0; g_p4 < 8; g_p4 = g_p4 + 1) begin : gen_p4_sync
+      always @(posedge mclk or posedge puc_rst) begin
+        if (puc_rst) begin
+          p4_sync[g_p4] <= 2'b00;
+        end else begin
+          p4_sync[g_p4] <= {p4_sync[g_p4][0], p4_din[g_p4] & P4_EN[0]};
+        end
+      end
+      assign p4in[g_p4] = p4_sync[g_p4][1];
+    end
+  endgenerate
 
   // P4OUT Register
   reg  [7:0] p4out;
@@ -757,55 +652,20 @@ module peripheral_gpio_bb #(
 
   // P5IN Register
   wire [7:0] p5in;
-
-  peripheral_sync_cell_bb sync_cell_p5in_0 (
-    .data_out(p5in[0]),
-    .data_in (p5_din[0] & P5_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p5in_1 (
-    .data_out(p5in[1]),
-    .data_in (p5_din[1] & P5_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p5in_2 (
-    .data_out(p5in[2]),
-    .data_in (p5_din[2] & P5_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p5in_3 (
-    .data_out(p5in[3]),
-    .data_in (p5_din[3] & P5_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p5in_4 (
-    .data_out(p5in[4]),
-    .data_in (p5_din[4] & P5_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p5in_5 (
-    .data_out(p5in[5]),
-    .data_in (p5_din[5] & P5_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p5in_6 (
-    .data_out(p5in[6]),
-    .data_in (p5_din[6] & P5_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p5in_7 (
-    .data_out(p5in[7]),
-    .data_in (p5_din[7] & P5_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
+  reg  [1:0] p5_sync [7:0];
+  genvar     g_p5;
+  generate
+    for (g_p5 = 0; g_p5 < 8; g_p5 = g_p5 + 1) begin : gen_p5_sync
+      always @(posedge mclk or posedge puc_rst) begin
+        if (puc_rst) begin
+          p5_sync[g_p5] <= 2'b00;
+        end else begin
+          p5_sync[g_p5] <= {p5_sync[g_p5][0], p5_din[g_p5] & P5_EN[0]};
+        end
+      end
+      assign p5in[g_p5] = p5_sync[g_p5][1];
+    end
+  endgenerate
 
   // P5OUT Register
   reg  [7:0] p5out;
@@ -857,55 +717,20 @@ module peripheral_gpio_bb #(
 
   // P6IN Register
   wire [7:0] p6in;
-
-  peripheral_sync_cell_bb sync_cell_p6in_0 (
-    .data_out(p6in[0]),
-    .data_in (p6_din[0] & P6_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p6in_1 (
-    .data_out(p6in[1]),
-    .data_in (p6_din[1] & P6_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p6in_2 (
-    .data_out(p6in[2]),
-    .data_in (p6_din[2] & P6_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p6in_3 (
-    .data_out(p6in[3]),
-    .data_in (p6_din[3] & P6_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p6in_4 (
-    .data_out(p6in[4]),
-    .data_in (p6_din[4] & P6_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p6in_5 (
-    .data_out(p6in[5]),
-    .data_in (p6_din[5] & P6_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p6in_6 (
-    .data_out(p6in[6]),
-    .data_in (p6_din[6] & P6_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
-  peripheral_sync_cell_bb sync_cell_p6in_7 (
-    .data_out(p6in[7]),
-    .data_in (p6_din[7] & P6_EN[0]),
-    .clk     (mclk),
-    .rst     (puc_rst)
-  );
+  reg  [1:0] p6_sync [7:0];
+  genvar     g_p6;
+  generate
+    for (g_p6 = 0; g_p6 < 8; g_p6 = g_p6 + 1) begin : gen_p6_sync
+      always @(posedge mclk or posedge puc_rst) begin
+        if (puc_rst) begin
+          p6_sync[g_p6] <= 2'b00;
+        end else begin
+          p6_sync[g_p6] <= {p6_sync[g_p6][0], p6_din[g_p6] & P6_EN[0]};
+        end
+      end
+      assign p6in[g_p6] = p6_sync[g_p6][1];
+    end
+  endgenerate
 
   // P6OUT Register
   reg  [7:0] p6out;

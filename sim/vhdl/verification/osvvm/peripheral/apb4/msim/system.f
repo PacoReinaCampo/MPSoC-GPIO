@@ -42,10 +42,10 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../verification/osvvm/application/peripheral/apb4/peripheral_osvvm_design.vhd
-../../../../../../../verification/osvvm/application/peripheral/apb4/peripheral_osvvm_design_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/peripheral/apb4/peripheral_apb4_pkg.vhd
+../../../../../../../rtl/vhdl/code/peripheral/apb4/peripheral_gpio_apb4.vhd
+../../../../../../../verification/osvvm/application/peripheral/apb4/peripheral_design.vhd
 
-../../../../../../../verification/osvvm/library/peripheral/apb4/peripheral_osvvm_model.vhd
-../../../../../../../verification/osvvm/library/peripheral/apb4/peripheral_osvvm_model_pkg.vhd
+../../../../../../../verification/osvvm/library/peripheral/apb4/peripheral_model.vhd
 
-../../../../../../../verification/osvvm/library/peripheral/apb4/peripheral_osvvm_testbench.vhd
+../../../../../../../verification/osvvm/library/peripheral/apb4/peripheral_testbench.vhd

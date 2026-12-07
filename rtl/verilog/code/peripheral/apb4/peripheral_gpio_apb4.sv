@@ -14,7 +14,7 @@
 //              AMBA4 APB-Lite Bus Interface                                  //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
-// Copyright (c) 2018-2019 by the author(s)
+// Copyright (c) 2018-2025 by the author(s)
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -39,8 +39,8 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_gpio_apb4 #(
-  PDATA_SIZE = 8,  // must be a multiple of 8
-  PADDR_SIZE = 4
+  parameter PDATA_SIZE = 8,  // must be a multiple of 8
+  parameter PADDR_SIZE = 4
 ) (
   input                         PRESETn,
   input                         PCLK,
@@ -60,264 +60,235 @@ module peripheral_gpio_apb4 #(
   output reg [PDATA_SIZE  -1:0] gpio_o,
   output reg [PDATA_SIZE  -1:0] gpio_oe
 );
+
   //////////////////////////////////////////////////////////////////////////////
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
-  localparam MODE = 0;
-  localparam DIRECTION = 1;
-  localparam OUTPUT = 2;
-  localparam INPUT = 3;
-  localparam TR_TYPE = 4;
-  localparam TR_LVL0 = 5;
-  localparam TR_LVL1 = 6;
-  localparam TR_STAT = 7;
-  localparam IRQ_ENA = 8;
+  localparam [PADDR_SIZE-1:0] MODE      = 0;
+  localparam [PADDR_SIZE-1:0] DIRECTION = 1;
+  localparam [PADDR_SIZE-1:0] OUTPUT    = 2;
+  localparam [PADDR_SIZE-1:0] INPUT     = 3;
+  localparam [PADDR_SIZE-1:0] TR_TYPE   = 4;
+  localparam [PADDR_SIZE-1:0] TR_LVL0   = 5;
+  localparam [PADDR_SIZE-1:0] TR_LVL1   = 6;
+  localparam [PADDR_SIZE-1:0] TR_STAT   = 7;
+  localparam [PADDR_SIZE-1:0] IRQ_ENA   = 8;
 
   // Number of synchronisation flipflop stages on GPIO inputs
   localparam INPUT_STAGES = 2;
+  localparam STRB_SIZE    = PDATA_SIZE / 8;
 
   //////////////////////////////////////////////////////////////////////////////
   // Variables
   //////////////////////////////////////////////////////////////////////////////
 
   // Control registers
-  logic [PDATA_SIZE-1:0] mode_reg;
-  logic [PDATA_SIZE-1:0] dir_reg;
-  logic [PDATA_SIZE-1:0] out_reg;
-  logic [PDATA_SIZE-1:0] in_reg;
-  logic [PDATA_SIZE-1:0] tr_type_reg;
-  logic [PDATA_SIZE-1:0] tr_lvl0_reg;
-  logic [PDATA_SIZE-1:0] tr_lvl1_reg;
-  logic [PDATA_SIZE-1:0] tr_stat_reg;
-  logic [PDATA_SIZE-1:0] irq_ena_reg;
+  reg  [PDATA_SIZE-1:0] mode_reg;
+  reg  [PDATA_SIZE-1:0] dir_reg;
+  reg  [PDATA_SIZE-1:0] out_reg;
+  reg  [PDATA_SIZE-1:0] in_reg;
+  reg  [PDATA_SIZE-1:0] tr_type_reg;
+  reg  [PDATA_SIZE-1:0] tr_lvl0_reg;
+  reg  [PDATA_SIZE-1:0] tr_lvl1_reg;
+  reg  [PDATA_SIZE-1:0] tr_stat_reg;
+  reg  [PDATA_SIZE-1:0] irq_ena_reg;
 
   // Trigger registers
-  logic [PDATA_SIZE-1:0] tr_in_dly_reg;
-  logic [PDATA_SIZE-1:0] tr_rising_edge_reg;
-  logic [PDATA_SIZE-1:0] tr_falling_edge_reg;
-  logic [PDATA_SIZE-1:0] tr_status;
+  reg  [PDATA_SIZE-1:0] tr_in_dly_reg;
+  reg  [PDATA_SIZE-1:0] tr_rising_edge_reg;
+  reg  [PDATA_SIZE-1:0] tr_falling_edge_reg;
+  reg  [PDATA_SIZE-1:0] tr_status;
 
-  // Input register, to prevent metastability
-  logic [PDATA_SIZE-1:0] input_regs          [INPUT_STAGES];
+  // Input synchroniser stages
+  reg  [PDATA_SIZE-1:0] input_regs [0:INPUT_STAGES-1];
+
+  integer n;
 
   //////////////////////////////////////////////////////////////////////////////
   // Functions
   //////////////////////////////////////////////////////////////////////////////
 
-  // Is this a valid read access?
-  function automatic is_read();
-    return PSEL & PENABLE & ~PWRITE;
-  endfunction : is_read
-
   // Is this a valid write access?
-  function automatic is_write();
-    return PSEL & PENABLE & PWRITE;
-  endfunction : is_write
-
-  // Is this a valid write to address 0x...?
-  // Take 'address' as an argument
-  function automatic is_write_to_adr(input [PADDR_SIZE-1:0] address);
-    return is_write() & (PADDR == address);
-  endfunction : is_write_to_adr
-
-  // What data is written?
-  // - Handles PSTRB, takes previous register/data value as an argument
-  function automatic [PDATA_SIZE-1:0] get_write_value(input [PDATA_SIZE-1:0] orig_val);
-    for (int n = 0; n < PDATA_SIZE / 8; n++) begin
-      get_write_value[n*8+:8] = PSTRB[n] ? PWDATA[n*8+:8] : orig_val[n*8+:8];
+  function automatic is_write;
+    input sel_i;
+    input ena_i;
+    input wr_i;
+    begin
+      is_write = sel_i & ena_i & wr_i;
     end
-  endfunction : get_write_value
+  endfunction
 
-  // Clear bits on write
-  // - Handles PSTRB
-  function automatic [PDATA_SIZE-1:0] get_clearonwrite_value(input [PDATA_SIZE-1:0] orig_val);
-    for (int n = 0; n < PDATA_SIZE / 8; n++) begin
-      get_clearonwrite_value[n*8 +: 8] = PSTRB[n] ? orig_val[n*8 +: 8] & ~PWDATA[n*8 +: 8] : orig_val[n*8 +: 8];
+  // Is this a valid write to a specific address?
+  function automatic is_write_to_adr;
+    input sel_i;
+    input ena_i;
+    input wr_i;
+    input [PADDR_SIZE-1:0] cur_addr;
+    input [PADDR_SIZE-1:0] target_addr;
+    begin
+      is_write_to_adr = is_write(sel_i, ena_i, wr_i) & (cur_addr == target_addr);
     end
-  endfunction : get_clearonwrite_value
+  endfunction
+
+  // Apply byte strobes for normal register write
+  function automatic [PDATA_SIZE-1:0] get_write_value;
+    input [PDATA_SIZE-1:0] orig_val;
+    input [PDATA_SIZE-1:0] wdata_i;
+    input [STRB_SIZE -1:0] strb_i;
+    integer idx;
+    begin
+      for (idx = 0; idx < STRB_SIZE; idx = idx + 1) begin
+        get_write_value[idx*8 +: 8] = strb_i[idx] ? wdata_i[idx*8 +: 8] : orig_val[idx*8 +: 8];
+      end
+    end
+  endfunction
+
+  // Apply byte strobes for write-1-to-clear register
+  function automatic [PDATA_SIZE-1:0] get_clearonwrite_value;
+    input [PDATA_SIZE-1:0] orig_val;
+    input [PDATA_SIZE-1:0] wdata_i;
+    input [STRB_SIZE -1:0] strb_i;
+    integer idx;
+    begin
+      for (idx = 0; idx < STRB_SIZE; idx = idx + 1) begin
+        get_clearonwrite_value[idx*8 +: 8] = strb_i[idx] ? (orig_val[idx*8 +: 8] & ~wdata_i[idx*8 +: 8]) : orig_val[idx*8 +: 8];
+      end
+    end
+  endfunction
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  // APB accesses
-
-  // The core supports zero-wait state accesses on all transfers.
-  // It is allowed to drive PREADY with a hard wired signal
-  assign PREADY  = 1'b1;  // always ready
-  assign PSLVERR = 1'b0;  // Never an error
+  // Zero-wait-state APB4 slave
+  assign PREADY  = 1'b1;
+  assign PSLVERR = 1'b0;
 
   // APB Writes
-
-  // APB write to Mode register
-  always @(posedge PCLK, negedge PRESETn) begin
+  always @(posedge PCLK or negedge PRESETn) begin
     if (!PRESETn) begin
-      mode_reg <= {PDATA_SIZE{1'b0}};
-    end else if (is_write_to_adr(MODE)) begin
-      mode_reg <= get_write_value(mode_reg);
-    end
-  end
-
-  // APB write to Direction register
-  always @(posedge PCLK, negedge PRESETn) begin
-    if (!PRESETn) begin
-      dir_reg <= {PDATA_SIZE{1'b0}};
-    end else if (is_write_to_adr(DIRECTION)) begin
-      dir_reg <= get_write_value(dir_reg);
-    end
-  end
-
-  // APB write to Output register
-  // treat writes to Input register same
-  always @(posedge PCLK, negedge PRESETn) begin
-    if (!PRESETn) begin
-      out_reg <= {PDATA_SIZE{1'b0}};
-    end else if (is_write_to_adr(OUTPUT) || is_write_to_adr(INPUT)) begin
-      out_reg <= get_write_value(out_reg);
-    end
-  end
-
-  // APB write to Trigger Type register
-  always @(posedge PCLK, negedge PRESETn) begin
-    if (!PRESETn) begin
+      mode_reg    <= {PDATA_SIZE{1'b0}};
+      dir_reg     <= {PDATA_SIZE{1'b0}};
+      out_reg     <= {PDATA_SIZE{1'b0}};
       tr_type_reg <= {PDATA_SIZE{1'b0}};
-    end else if (is_write_to_adr(TR_TYPE)) begin
-      tr_type_reg <= get_write_value(tr_type_reg);
-    end
-  end
-
-  // APB write to Trigger Level/Edge0 register
-  always @(posedge PCLK, negedge PRESETn) begin
-    if (!PRESETn) begin
       tr_lvl0_reg <= {PDATA_SIZE{1'b0}};
-    end else if (is_write_to_adr(TR_LVL0)) begin
-      tr_lvl0_reg <= get_write_value(tr_lvl0_reg);
-    end
-  end
-
-  // APB write to Trigger Level/Edge1 register
-  always @(posedge PCLK, negedge PRESETn) begin
-    if (!PRESETn) begin
       tr_lvl1_reg <= {PDATA_SIZE{1'b0}};
-    end else if (is_write_to_adr(TR_LVL1)) begin
-      tr_lvl1_reg <= get_write_value(tr_lvl1_reg);
-    end
-  end
-
-  // APB write to Trigger Status register
-  // Writing a '1' clears the status register
-  always @(posedge PCLK, negedge PRESETn) begin
-    if (!PRESETn) begin
       tr_stat_reg <= {PDATA_SIZE{1'b0}};
-    end else if (is_write_to_adr(TR_STAT)) begin
-      tr_stat_reg <= get_clearonwrite_value(tr_stat_reg) | tr_status;
-    end else begin
-      tr_stat_reg <= tr_stat_reg | tr_status;
-    end
-  end
-
-  // APB write to Interrupt Enable register
-  always @(posedge PCLK, negedge PRESETn) begin
-    if (!PRESETn) begin
       irq_ena_reg <= {PDATA_SIZE{1'b0}};
-    end else if (is_write_to_adr(IRQ_ENA)) begin
-      irq_ena_reg <= get_write_value(irq_ena_reg);
-    end
-  end
-
-  // APB Reads
-  always @(posedge PCLK) begin
-    case (PADDR)
-      MODE:      PRDATA <= mode_reg;
-      DIRECTION: PRDATA <= dir_reg;
-      OUTPUT:    PRDATA <= out_reg;
-      INPUT:     PRDATA <= in_reg;
-      TR_TYPE:   PRDATA <= tr_type_reg;
-      TR_LVL0:   PRDATA <= tr_lvl0_reg;
-      TR_LVL1:   PRDATA <= tr_lvl1_reg;
-      TR_STAT:   PRDATA <= tr_stat_reg;
-      IRQ_ENA:   PRDATA <= irq_ena_reg;
-      default:   PRDATA <= {PDATA_SIZE{1'b0}};
-    endcase
-  end
-
-  // Internals
-  always @(posedge PCLK) begin
-    for (int n = 0; n < INPUT_STAGES; n++) begin
-      if (n == 0) begin
-        input_regs[n] <= gpio_i;
+    end else begin
+      if (is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, MODE)) begin
+        mode_reg <= get_write_value(mode_reg, PWDATA, PSTRB);
+      end
+      if (is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, DIRECTION)) begin
+        dir_reg <= get_write_value(dir_reg, PWDATA, PSTRB);
+      end
+      if (is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, OUTPUT) ||
+          is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, INPUT)) begin
+        out_reg <= get_write_value(out_reg, PWDATA, PSTRB);
+      end
+      if (is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, TR_TYPE)) begin
+        tr_type_reg <= get_write_value(tr_type_reg, PWDATA, PSTRB);
+      end
+      if (is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, TR_LVL0)) begin
+        tr_lvl0_reg <= get_write_value(tr_lvl0_reg, PWDATA, PSTRB);
+      end
+      if (is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, TR_LVL1)) begin
+        tr_lvl1_reg <= get_write_value(tr_lvl1_reg, PWDATA, PSTRB);
+      end
+      if (is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, TR_STAT)) begin
+        tr_stat_reg <= get_clearonwrite_value(tr_stat_reg, PWDATA, PSTRB) | tr_status;
       end else begin
-        input_regs[n] <= input_regs[n-1];
+        tr_stat_reg <= tr_stat_reg | tr_status;
+      end
+      if (is_write_to_adr(PSEL, PENABLE, PWRITE, PADDR, IRQ_ENA)) begin
+        irq_ena_reg <= get_write_value(irq_ena_reg, PWDATA, PSTRB);
       end
     end
   end
 
-  always @(posedge PCLK) begin
-    in_reg <= input_regs[INPUT_STAGES-1];
-  end
-
-  // mode
-  // 0=push-pull    drive out_reg value onto transmitter input
-  // 1=open-drain   always drive '0' onto transmitter
-  always @(posedge PCLK) begin
-    for (int n = 0; n < PDATA_SIZE; n++) begin
-      gpio_o[n] <= mode_reg[n] ? 1'b0 : out_reg[n];
-    end
-  end
-
-  // direction  mode          out_reg
-  // 0=input                           disable transmitter-enable (output enable)
-  // 1=output   0=push-pull            always enable transmitter
-  //            1=open-drain  1=Hi-Z   disable transmitter
-  //                          0=low    enable transmitter
-  always @(posedge PCLK) begin
-    for (int n = 0; n < PDATA_SIZE; n++) begin
-      gpio_oe[n] <= dir_reg[n] & ~(mode_reg[n] ? out_reg[n] : 1'b0);
-    end
-  end
-
-  // Triggers
-
-  // delay input register
-  always @(posedge PCLK) begin
-    tr_in_dly_reg <= in_reg;
-  end
-
-  // detect rising edge
-  always @(posedge PCLK, negedge PRESETn) begin
+  // APB Reads
+  always @(posedge PCLK or negedge PRESETn) begin
     if (!PRESETn) begin
-      tr_rising_edge_reg <= {PDATA_SIZE{1'b0}};
-    end else begin
-      tr_rising_edge_reg <= in_reg & ~tr_in_dly_reg;
-    end
-  end
-
-  // detect falling edge
-  always @(posedge PCLK, negedge PRESETn) begin
-    if (!PRESETn) begin
-      tr_falling_edge_reg <= {PDATA_SIZE{1'b0}};
-    end else begin
-      tr_falling_edge_reg <= tr_in_dly_reg & ~in_reg;
-    end
-  end
-
-  // trigger status
-  always_comb begin
-    for (int n = 0; n < PDATA_SIZE; n++) begin
-      case (tr_type_reg[n])
-        0: tr_status[n] = (tr_lvl0_reg[n] & ~in_reg[n]) | (tr_lvl1_reg[n] & in_reg[n]);
-        1: tr_status[n] = (tr_lvl0_reg[n] & tr_falling_edge_reg[n]) | (tr_lvl1_reg[n] & tr_rising_edge_reg[n]);
+      PRDATA <= {PDATA_SIZE{1'b0}};
+    end else if (PSEL && !PWRITE) begin
+      case (PADDR)
+        MODE:      PRDATA <= mode_reg;
+        DIRECTION: PRDATA <= dir_reg;
+        OUTPUT:    PRDATA <= out_reg;
+        INPUT:     PRDATA <= in_reg;
+        TR_TYPE:   PRDATA <= tr_type_reg;
+        TR_LVL0:   PRDATA <= tr_lvl0_reg;
+        TR_LVL1:   PRDATA <= tr_lvl1_reg;
+        TR_STAT:   PRDATA <= tr_stat_reg;
+        IRQ_ENA:   PRDATA <= irq_ena_reg;
+        default:   PRDATA <= {PDATA_SIZE{1'b0}};
       endcase
     end
   end
 
-  // Interrupt
-  always @(posedge PCLK, negedge PRESETn) begin
+  // Input synchroniser stages
+  always @(posedge PCLK or negedge PRESETn) begin
+    if (!PRESETn) begin
+      for (n = 0; n < INPUT_STAGES; n = n + 1) begin
+        input_regs[n] <= {PDATA_SIZE{1'b0}};
+      end
+      in_reg <= {PDATA_SIZE{1'b0}};
+    end else begin
+      for (n = 0; n < INPUT_STAGES; n = n + 1) begin
+        if (n == 0) begin
+          input_regs[n] <= gpio_i;
+        end else begin
+          input_regs[n] <= input_regs[n-1];
+        end
+      end
+      in_reg <= input_regs[INPUT_STAGES-1];
+    end
+  end
+
+  // Push-pull (mode=0) / Open-drain (mode=1) outputs and output enables
+  always @(posedge PCLK or negedge PRESETn) begin
+    if (!PRESETn) begin
+      gpio_o  <= {PDATA_SIZE{1'b0}};
+      gpio_oe <= {PDATA_SIZE{1'b0}};
+    end else begin
+      for (n = 0; n < PDATA_SIZE; n = n + 1) begin
+        gpio_o[n]  <= mode_reg[n] ? 1'b0 : out_reg[n];
+        gpio_oe[n] <= dir_reg[n] & ~(mode_reg[n] ? out_reg[n] : 1'b0);
+      end
+    end
+  end
+
+  // Edge / Level trigger detection
+  always @(posedge PCLK or negedge PRESETn) begin
+    if (!PRESETn) begin
+      tr_in_dly_reg       <= {PDATA_SIZE{1'b0}};
+      tr_rising_edge_reg  <= {PDATA_SIZE{1'b0}};
+      tr_falling_edge_reg <= {PDATA_SIZE{1'b0}};
+    end else begin
+      tr_in_dly_reg       <= in_reg;
+      tr_rising_edge_reg  <= in_reg & ~tr_in_dly_reg;
+      tr_falling_edge_reg <= tr_in_dly_reg & ~in_reg;
+    end
+  end
+
+  always @(*) begin
+    for (n = 0; n < PDATA_SIZE; n = n + 1) begin
+      if (tr_type_reg[n]) begin
+        tr_status[n] = (tr_lvl0_reg[n] & tr_falling_edge_reg[n]) | (tr_lvl1_reg[n] & tr_rising_edge_reg[n]);
+      end else begin
+        tr_status[n] = (tr_lvl0_reg[n] & ~in_reg[n]) | (tr_lvl1_reg[n] & in_reg[n]);
+      end
+    end
+  end
+
+  // Interrupt output
+  always @(posedge PCLK or negedge PRESETn) begin
     if (!PRESETn) begin
       irq_o <= 1'b0;
     end else begin
       irq_o <= |(irq_ena_reg & tr_stat_reg);
     end
   end
+
 endmodule

@@ -9,8 +9,8 @@
 --                  |_|                                                       --
 --                                                                            --
 --                                                                            --
---              MPSoC-RISCV CPU                                               --
---              RISC-V Package                                                --
+--              Package                                                       --
+--              Bus Functional Model                                          --
 --              AMBA4 AHB-Lite Bus Interface                                  --
 --                                                                            --
 --------------------------------------------------------------------------------

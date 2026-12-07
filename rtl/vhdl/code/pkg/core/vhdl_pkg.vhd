@@ -86,6 +86,7 @@ package vhdl_pkg is
   function reduce_nor (reduce_nor_in   : std_logic_vector) return std_logic;
   function reduce_or (reduce_or_in     : std_logic_vector) return std_logic;
   function reduce_xor (reduce_xor_in   : std_logic_vector) return std_logic;
+  function ternary (a                  : integer; b : integer; selection : integer) return integer;
 
 end vhdl_pkg;
 
@@ -107,7 +108,7 @@ package body vhdl_pkg is
   function reduce_and (
     reduce_and_in : std_logic_vector
     ) return std_logic is
-    variable reduce_and_out : std_logic := '0';
+    variable reduce_and_out : std_logic := '1';
   begin
     for i in reduce_and_in'range loop
       reduce_and_out := reduce_and_out and reduce_and_in(i);
@@ -118,12 +119,8 @@ package body vhdl_pkg is
   function reduce_nand (
     reduce_nand_in : std_logic_vector
     ) return std_logic is
-    variable reduce_nand_out : std_logic := '0';
   begin
-    for i in reduce_nand_in'range loop
-      reduce_nand_out := reduce_nand_out nand reduce_nand_in(i);
-    end loop;
-    return reduce_nand_out;
+    return not reduce_and(reduce_nand_in);
   end reduce_nand;
 
   function reduce_nor (
@@ -132,9 +129,9 @@ package body vhdl_pkg is
     variable reduce_nor_out : std_logic := '0';
   begin
     for i in reduce_nor_in'range loop
-      reduce_nor_out := reduce_nor_out nor reduce_nor_in(i);
+      reduce_nor_out := reduce_nor_out or reduce_nor_in(i);
     end loop;
-    return reduce_nor_out;
+    return not reduce_nor_out;
   end reduce_nor;
 
   function reduce_or (
@@ -158,5 +155,18 @@ package body vhdl_pkg is
     end loop;
     return reduce_xor_out;
   end reduce_xor;
+
+  function ternary (
+    a         : integer;
+    b         : integer;
+    selection : integer
+    ) return integer is
+  begin
+    if selection > 0 then
+      return a;
+    else
+      return b;
+    end if;
+  end function ternary;
 
 end vhdl_pkg;

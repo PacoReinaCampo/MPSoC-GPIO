@@ -46,6 +46,6 @@
 call ../../../../../../../settings64_vivado.bat
 
 xvlog -prj system.prj
-xelab peripheral_gpio_testbench
-xsim -R peripheral_gpio_testbench
+xelab peripheral_testbench
+xsim -R peripheral_testbench
 pause

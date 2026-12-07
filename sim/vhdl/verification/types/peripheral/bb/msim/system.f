@@ -42,10 +42,10 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../verification/types/application/peripheral/bb/peripheral_types_design.vhd
-../../../../../../../verification/types/application/peripheral/bb/peripheral_types_design_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/peripheral/bb/peripheral_bb_pkg.vhd
+../../../../../../../rtl/vhdl/code/peripheral/bb/peripheral_gpio_bb.vhd
+../../../../../../../verification/types/application/peripheral/bb/peripheral_design.vhd
 
-../../../../../../../verification/types/library/peripheral/bb/peripheral_types_model.vhd
-../../../../../../../verification/types/library/peripheral/bb/peripheral_types_model_pkg.vhd
+../../../../../../../verification/types/library/peripheral/bb/peripheral_model.vhd
 
-../../../../../../../verification/types/library/peripheral/bb/peripheral_types_testbench.vhd
+../../../../../../../verification/types/library/peripheral/bb/peripheral_testbench.vhd

@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-GPIO Verification                                       //
+//              Classes PERIPHERAL Generator Class            //
+//              BackBone Bus Interface                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,25 +39,42 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_generator;
+  mailbox #(peripheral_transaction) generator_to_driver;
   int count;
 
-  mailbox generator_to_driver;
-
-  // Transaction method instantiation
-  peripheral_transaction transaction;
-
-  // Constructor
-  function new(mailbox generator_to_driver);
+  function new(mailbox #(peripheral_transaction) generator_to_driver);
     this.generator_to_driver = generator_to_driver;
+    this.count = 8;
   endfunction
 
-  task run;
-    repeat (count) begin
-      // Create transaction method
-      transaction = new();
+  task run();
+    peripheral_transaction tr;
+    logic [13:0] rw_addrs [0:5] = '{ 14'h0011, 14'h0012, 14'h000D, 14'h000F, 14'h0019, 14'h001B };
+    logic [13:0] target;
 
-      void'(transaction.randomize());
-      generator_to_driver.put(transaction);
+    for (int i = 0; i < count; i++) begin
+      target = rw_addrs[i % 6];
+      tr = new();
+      tr.is_write = 1'b1;
+      tr.addr     = target;
+      tr.strb     = (i % 3 == 0) ? 2'b11 : ((i % 3 == 1) ? 2'b01 : 2'b10);
+      tr.wdata    = 16'h1357_2468 ^ (16'(i) * 16'h0101_0101);
+      generator_to_driver.put(tr);
+
+      tr = new();
+      tr.is_write = 1'b0;
+      tr.addr     = target;
+      tr.strb     = 2'b11;
+      tr.wdata    = '0;
+      generator_to_driver.put(tr);
     end
+
+    // Corner / error / out-of-range transaction
+    tr = new();
+    tr.is_write = 1'b0;
+    tr.addr     = 14'h0000;
+    tr.strb     = 2'b00;
+    tr.wdata    = '0;
+    generator_to_driver.put(tr);
   endtask
 endclass
