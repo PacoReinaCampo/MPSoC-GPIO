@@ -1,0 +1,338 @@
+-- Register-mapped GPIO reference model for BackBone.
+-- The pad input is sampled in the bus clock domain.
+
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+
+entity peripheral_gpio_bb is
+  generic (
+    GPIO_WIDTH : positive := 32;
+    BASE_ADDR     : unsigned(31 downto 0) := x"00000180"
+  );
+  port (
+    mclk     : in  std_logic;
+    puc_rst  : in  std_logic;
+
+    -- Level interrupt from enabled trigger status bits.
+    irq_o      : out std_logic;
+
+    -- BackBone bus interface.
+    per_addr : in  std_logic_vector(13 downto 0);
+    per_en   : in  std_logic;
+    per_we   : in  std_logic_vector(1 downto 0);
+    per_din  : in  std_logic_vector(15 downto 0);
+    per_dout : out std_logic_vector(15 downto 0);
+
+    -- Connect gpio_i to the pad, and use gpio_oe to gate the pad driver.
+    gpio_i  : in  std_logic_vector(GPIO_WIDTH - 1 downto 0);
+    gpio_o  : out std_logic_vector(GPIO_WIDTH - 1 downto 0);
+    gpio_oe : out std_logic_vector(GPIO_WIDTH - 1 downto 0)
+  );
+end entity;
+
+architecture rtl of peripheral_gpio_bb is
+  subtype word_t is unsigned(31 downto 0);
+  subtype pins_t is unsigned(GPIO_WIDTH - 1 downto 0);
+  constant WINDOW_SIZE : positive := 36;
+
+  -- Byte offsets from BASE_ADDR. Each bit controls the pin with the same index.
+  -- Bits above GPIO_WIDTH read zero and ignore writes.
+  constant REG_MODE      : integer :=  0;  -- R/W: 0 push-pull, 1 open-drain.
+  constant REG_DIRECTION : integer :=  4;  -- R/W: 0 input, 1 output.
+  constant REG_OUTPUT    : integer :=  8;  -- R/W: output latch.
+  constant REG_INPUT     : integer := 12;  -- R: synchronized pin levels.
+  constant REG_TR_TYPE   : integer := 16;  -- R/W: 0 level, 1 edge.
+  constant REG_TR_LVL0   : integer := 20;  -- R/W: low level or falling edge.
+  constant REG_TR_LVL1   : integer := 24;  -- R/W: high level or rising edge.
+  constant REG_TR_STAT   : integer := 28;  -- R/W1C: sticky trigger status.
+  constant REG_IRQ_ENA   : integer := 32;  -- R/W: interrupt output mask.
+
+  constant RESP_OKAY   : integer := 0;
+  constant RESP_SLVERR : integer := 2;
+  constant RESP_DECERR : integer := 3;
+
+  type state_t is record
+    mode           : pins_t;
+    direction      : pins_t;
+    out_latch      : pins_t;
+    sync_first     : pins_t;
+    sync_level     : pins_t;
+    previous_level : pins_t;
+    trigger_edge   : pins_t;
+    trigger_low    : pins_t;
+    trigger_high   : pins_t;
+    pending_events : pins_t;
+    irq_enable     : pins_t;
+
+    -- Transaction state for the bus interface.
+    bb_latched : boolean;
+    bb_offset  : integer;
+    bb_high    : integer;
+  end record;
+
+  type result_t is record
+    data : word_t;
+    err  : integer;
+  end record;
+
+  function word(n : integer) return word_t is
+  begin
+    return to_unsigned(n, 32);
+  end function;
+
+  function shl(v : word_t; n : integer) return word_t is
+  begin
+    return shift_left(v, n);
+  end function;
+
+  function pow2(n : integer) return integer is
+  begin
+    return to_integer(shift_left(to_unsigned(1, 32), n));
+  end function;
+
+  function field(v : word_t; lo, width : integer) return integer is
+  begin
+    return to_integer(shift_right(v, lo) and to_unsigned(pow2(width) - 1, 32));
+  end function;
+
+  function bitval(n, k : integer) return integer is
+  begin
+    return to_integer(shift_right(to_unsigned(n, 32), k) and to_unsigned(1, 32));
+  end function;
+
+  function has(n, k : integer) return boolean is
+  begin
+    return bitval(n, k) = 1;
+  end function;
+
+  function byte_mask(m : integer) return word_t is
+    variable v : word_t;
+  begin
+    v := word(0);
+    for k in 0 to 4 - 1 loop
+      if has(m, k) then
+        v := (v or shl(word(255), (8 * k)));
+      end if;
+    end loop;
+    return v;
+  end function;
+
+  function bit_in(v : std_logic) return integer is
+  begin
+    if v = '1' then
+      return 1;
+    end if;
+    return 0;
+  end function;
+
+  function bit_out(v : integer) return std_logic is
+  begin
+    if v /= 0 then
+      return '1';
+    end if;
+    return '0';
+  end function;
+
+  -- The configuration check prevents address-space wrap in the register window.
+  function decode(addr : word_t) return integer is
+    variable delta : word_t;
+  begin
+    delta := addr - BASE_ADDR;
+    if delta >= word(WINDOW_SIZE) then
+      return -1;
+    end if;
+    return (to_integer(delta) / 4) * 4;
+  end function;
+
+  function irq_active(s : state_t) return boolean is
+  begin
+    return (s.pending_events and s.irq_enable) /= 0;
+  end function;
+
+  function peek_reg(s : state_t; offset : integer) return word_t is
+  begin
+    case offset is
+      when REG_MODE      => return resize(s.mode, word_t'length);
+      when REG_DIRECTION => return resize(s.direction, word_t'length);
+      when REG_OUTPUT    => return resize(s.out_latch, word_t'length);
+      when REG_INPUT     => return resize(s.sync_level, word_t'length);
+      when REG_TR_TYPE   => return resize(s.trigger_edge, word_t'length);
+      when REG_TR_LVL0   => return resize(s.trigger_low, word_t'length);
+      when REG_TR_LVL1   => return resize(s.trigger_high, word_t'length);
+      when REG_TR_STAT   => return resize(s.pending_events, word_t'length);
+      when REG_IRQ_ENA   => return resize(s.irq_enable, word_t'length);
+      when others        => return word(0);
+    end case;
+  end function;
+
+  -- Apply byte enables to register writes. TR_STAT clears only written ones.
+  procedure access_reg(
+    variable s : inout state_t;
+    addr : in word_t;
+    wr : in integer;
+    data : in word_t;
+    mask : in integer;
+    variable result : out result_t
+  ) is
+    variable offset : integer;
+    variable enabled : word_t;
+    variable value : pins_t;
+  begin
+    result := (data => word(0), err => RESP_OKAY);
+    offset := decode(addr);
+    if offset < 0 then
+      result.err := RESP_DECERR;
+      return;
+    end if;
+    enabled := byte_mask(mask);
+    if wr = 0 then
+      result.data := peek_reg(s, offset) and enabled;
+      return;
+    end if;
+    if mask = 0 then
+      return;
+    end if;
+
+    value := resize((peek_reg(s, offset) and not enabled) or (data and enabled), GPIO_WIDTH);
+    case offset is
+      when REG_MODE      => s.mode := value;
+      when REG_DIRECTION => s.direction := value;
+      when REG_OUTPUT    => s.out_latch := value;
+      when REG_TR_TYPE   => s.trigger_edge := value;
+      when REG_TR_LVL0   => s.trigger_low := value;
+      when REG_TR_LVL1   => s.trigger_high := value;
+      when REG_TR_STAT   => s.pending_events := s.pending_events and not resize(data and enabled, GPIO_WIDTH);
+      when REG_IRQ_ENA   => s.irq_enable := value;
+      when others        => result.err := RESP_SLVERR;
+    end case;
+  end procedure;
+
+  -- Sample the pad with two register stages. Compare consecutive synchronized
+  -- values for edges, or test the current synchronized value for level triggers.
+  -- Latch triggers regardless of IRQ_ENA. A simultaneous trigger wins over a clear.
+  procedure tick_gpio(variable s : inout state_t; current : in state_t; pad : in pins_t) is
+    variable low_match, high_match : pins_t;
+  begin
+    s.sync_first := pad;
+    s.sync_level := current.sync_first;
+    s.previous_level := current.sync_level;
+    low_match := not current.sync_level and (not current.trigger_edge or current.previous_level);
+    high_match := current.sync_level and (not current.trigger_edge or not current.previous_level);
+    s.pending_events := s.pending_events or (current.trigger_low and low_match) or (current.trigger_high and high_match);
+  end procedure;
+
+  function reset_state return state_t is
+    variable s : state_t;
+  begin
+    s.mode := (others => '0');
+    s.direction := (others => '0');
+    s.out_latch := (others => '0');
+    s.sync_first := (others => '0');
+    s.sync_level := (others => '0');
+    s.previous_level := (others => '0');
+    s.trigger_edge := (others => '0');
+    s.trigger_low := (others => '0');
+    s.trigger_high := (others => '0');
+    s.pending_events := (others => '0');
+    s.irq_enable := (others => '0');
+    s.bb_latched := false;
+    s.bb_offset := 0;
+    s.bb_high := 0;
+    return s;
+  end function;
+
+  signal q, next_state : state_t := reset_state;
+begin
+
+  -- Validate the complete GPIO register window.
+  assert BASE_ADDR(1 downto 0) = "00"
+    report "BASE_ADDR must be word aligned" severity failure;
+  assert BASE_ADDR <= unsigned'(x"FFFFFFFF") - word(WINDOW_SIZE - 1)
+    report "GPIO register window exceeds the address space" severity failure;
+  assert BASE_ADDR <= word(32768 - WINDOW_SIZE)
+    report "GPIO register window exceeds the BackBone address space" severity failure;
+
+  -- In open-drain mode, output zero drives low and output one releases the pin.
+  -- Reset disables every driver, including on the synchronous-reset interface.
+  gpio_o  <= std_logic_vector(q.out_latch and not q.mode) when puc_rst = '0' else (others => '0');
+  gpio_oe <= std_logic_vector(q.direction and not (q.mode and q.out_latch)) when puc_rst = '0' else (others => '0');
+
+  -- Drive bus and interrupt outputs and compute the next state from the current clock cycle.
+  next_logic : process(all)
+    variable s          : state_t;
+    variable res        : result_t;
+    variable addr       : word_t;
+    variable offset     : integer;
+    variable high       : integer;
+    variable p_puc_rst  : integer;
+    variable p_irq      : integer;
+    variable p_per_addr : integer;
+    variable p_per_en   : integer;
+    variable p_per_we   : integer;
+    variable p_per_din  : integer;
+    variable p_per_dout : integer;
+  begin
+    p_puc_rst  := bit_in(puc_rst);
+    p_irq      := 0;
+    p_per_addr := to_integer(unsigned(per_addr));
+    p_per_en   := bit_in(per_en);
+    p_per_we   := to_integer(unsigned(per_we));
+    p_per_din  := to_integer(unsigned(per_din));
+    p_per_dout := 0;
+    s          := q;
+    res.data   := word(0);
+    res.err    := RESP_OKAY;
+    if (p_puc_rst = 1) then
+      s := reset_state;
+    else
+      p_irq := boolean'pos(irq_active(s));
+
+      -- BackBone addresses 16-bit words. Unselected devices drive zero.
+      -- A low-half read snapshots the high half of the same register.
+      addr := shl(word(p_per_addr), 1);
+      offset := decode(addr);
+      if p_per_en = 1 and offset >= 0 then
+        high := field(addr, 1, 1);
+        if p_per_we = 0 then
+          if high = 0 then
+            res.data := peek_reg(s, offset);
+            p_per_dout := field(res.data, 0, 16);
+            s.bb_high := field(res.data, 16, 16);
+            s.bb_offset := offset;
+            s.bb_latched := true;
+          else
+            if s.bb_latched and s.bb_offset = offset then
+              p_per_dout := s.bb_high;
+            else
+              p_per_dout := field(peek_reg(s, offset), 16, 16);
+            end if;
+            s.bb_latched := false;
+          end if;
+        else
+          -- BackBone has no error response. Writes to read-only registers are ignored.
+          s.bb_latched := false;
+          access_reg(s, addr, 1, shl(word(p_per_din), 16 * high), p_per_we * pow2(2 * high), res);
+        end if;
+      end if;
+
+      -- Sample GPIO inputs and latch trigger status independently of the bus.
+      tick_gpio(s, q, unsigned(gpio_i));
+    end if;
+
+    -- Publish the updated state and interface outputs.
+    next_state <= s;
+    irq_o        <= bit_out(p_irq);
+    per_dout   <= std_logic_vector(to_unsigned(p_per_dout, 16));
+  end process;
+
+  -- Commit the next state on the clock edge and apply the interface reset.
+  registers : process(mclk, puc_rst)
+  begin
+    if puc_rst = '1' then
+      q <= reset_state;
+    elsif rising_edge(mclk) then
+      q <= next_state;
+    end if;
+  end process;
+end architecture;

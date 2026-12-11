@@ -1,21 +1,4 @@
 ###################################################################################
-##                                            __ _      _     _                  ##
-##                                           / _(_)    | |   | |                 ##
-##                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 ##
-##               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 ##
-##              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 ##
-##               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 ##
-##                  | |                                                          ##
-##                  |_|                                                          ##
-##                                                                               ##
-##                                                                               ##
-##              Peripheral-NTM for MPSoC                                         ##
-##              Neural Turing Machine for MPSoC                                  ##
-##                                                                               ##
-###################################################################################
-
-###################################################################################
-##                                                                               ##
 ## Copyright (c) 2022-2023 by the author(s)                                      ##
 ##                                                                               ##
 ## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
@@ -42,43 +25,90 @@
 ##                                                                               ##
 ###################################################################################
 
-import random
+from pathlib import Path
+import sys
 
-from scalar import peripheral_scalar_adder as scalar_adder
-from scalar import peripheral_scalar_subtractor as scalar_subtractor
-from scalar import peripheral_scalar_multiplier as scalar_multiplier
-from scalar import peripheral_scalar_divider as scalar_divider
+# Load the model paired with this bus test regardless of the working directory.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'library' / 'core' / 'wb'))
 
-def test_scalar_adder():
-
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_adder.peripheral_scalar_adder(data_a_in, data_b_in) == data_a_in + data_b_in
-
-def test_scalar_subtractor():
-
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_subtractor.peripheral_scalar_subtractor(data_a_in, data_b_in) == data_a_in - data_b_in
-
-def test_scalar_multiplier():
-  
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_multiplier.peripheral_scalar_multiplier(data_a_in, data_b_in) == data_a_in * data_b_in
-
-def test_scalar_divider():
-  
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_divider.peripheral_scalar_divider(data_a_in, data_b_in) == data_a_in / data_b_in
+from peripheral_design import PeripheralDesign, Register
 
 
-test_scalar_adder()
-test_scalar_subtractor()
-test_scalar_multiplier()
-test_scalar_divider()
+def access(bus, offset, data=None):
+    """Drive one register transfer and check its protocol response."""
+    request = dict(cyc_i=True, stb_i=True, we_i=data is not None,
+                   adr_i=bus.base_addr + offset, dat_i=data or 0)
+    assert not bus.tick(**request)['ack_o']
+    out = bus.tick(**request)
+    assert out['ack_o'] and not out['err_o']
+    return out['dat_o']
+
+
+def self_test():
+    bus = PeripheralDesign(gpio_width=19)
+    out = bus.tick()
+    assert (out['gpio_o'], out['gpio_oe'], out['irq_o']) == (0, 0, False)
+
+    # Program the pad drivers through the bus. Pins 1 and 17 are open-drain.
+    access(bus, Register.MODE, 0x20002)
+    access(bus, Register.DIRECTION, 0x70007)
+    access(bus, Register.OUTPUT, 0xFFFFFFFF)
+    assert access(bus, Register.OUTPUT) == 0x7FFFF
+    out = bus.tick()
+    assert (out['gpio_o'], out['gpio_oe']) == (0x5FFFD, 0x50005)
+    access(bus, Register.OUTPUT, 0x20000)
+    out = bus.tick()
+    assert (out['gpio_o'], out['gpio_oe']) == (0, 0x50007)
+
+    # Two sample stages separate the pad level from INPUT.
+    read = lambda reg: bus.read_word(bus.base_addr + reg)
+    write = lambda reg, value: bus.write_word(bus.base_addr + reg, value)
+    bus.tick(gpio_i=0x71234)
+    assert read(Register.INPUT) == 0
+    bus.tick(gpio_i=0x71234)
+    assert read(Register.INPUT) == 0x71234 and read(Register.OUTPUT) == 0x20000
+    for _ in range(3):
+        bus.tick()
+
+    # Capture edges even when the interrupt output is masked.
+    access(bus, Register.TR_TYPE, 3)
+    access(bus, Register.TR_LVL0, 1)
+    access(bus, Register.TR_LVL1, 3)
+    for _ in range(4):
+        assert not bus.tick(gpio_i=3)['irq_o']
+    assert read(Register.TR_STAT) == 3
+    write(Register.IRQ_ENA, 1)
+    assert bus.tick(gpio_i=3)['irq_o']
+    write(Register.TR_STAT, 1)
+    assert not bus.tick(gpio_i=3)['irq_o']
+    assert read(Register.TR_STAT) == 2
+    for _ in range(3):
+        assert not bus.tick(gpio_i=2)['irq_o']
+    assert bus.tick(gpio_i=2)['irq_o']
+    write(Register.TR_STAT, 3)
+    assert read(Register.TR_STAT) == 0
+
+    # Active levels re-latch after a write-one-to-clear until the levels change.
+    write(Register.TR_LVL0, 0x20001)
+    write(Register.TR_LVL1, 0x40003)
+    write(Register.IRQ_ENA, 0x60000)
+    for _ in range(4):
+        bus.tick(gpio_i=0x40002)
+    assert read(Register.TR_STAT) == 0x60000
+    write(Register.TR_STAT, 0x60000)
+    bus.tick(gpio_i=0x40002)
+    assert read(Register.TR_STAT) == 0x60000
+    for _ in range(4):
+        bus.tick(gpio_i=0x20002)
+    write(Register.TR_STAT, 0x20000)
+    assert read(Register.TR_STAT) == 0x40000
+    write(Register.TR_STAT, 0x40000)
+    assert not bus.tick(gpio_i=0x20002)['irq_o']
+
+    bus.tick(rst_i=True)
+    assert access(bus, Register.DIRECTION) == access(bus, Register.TR_STAT) == 0
+    print('Wishbone GPIO tests passed')
+
+
+if __name__ == '__main__':
+    self_test()
