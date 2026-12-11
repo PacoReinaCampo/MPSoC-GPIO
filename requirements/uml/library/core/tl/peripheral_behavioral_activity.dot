@@ -1,22 +1,49 @@
-digraph finite_state_machine {
-	fontname="Helvetica,Arial,sans-serif"
-	node [fontname="Helvetica,Arial,sans-serif"]
-	edge [fontname="Helvetica,Arial,sans-serif"]
-	rankdir=LR;
-	node [shape = doublecircle]; 0 3 4 8;
-	node [shape = circle];
-	0 -> 2 [label = "SS(B)"];
-	0 -> 1 [label = "SS(S)"];
-	1 -> 3 [label = "S($end)"];
-	2 -> 6 [label = "SS(b)"];
-	2 -> 5 [label = "SS(a)"];
-	2 -> 4 [label = "S(A)"];
-	5 -> 7 [label = "S(b)"];
-	5 -> 5 [label = "S(a)"];
-	6 -> 6 [label = "S(b)"];
-	6 -> 5 [label = "S(a)"];
-	7 -> 8 [label = "S(b)"];
-	7 -> 5 [label = "S(a)"];
-	8 -> 6 [label = "S(b)"];
-	8 -> 5 [label = "S(a)"];
+digraph "TL_GPIO_Activity_diagram" {
+  graph [rankdir=TB, bgcolor="white", pad=0.25, nodesep=0.35, ranksep=0.6, fontname="DejaVu Sans", fontsize=19, labelloc=t, label="TL GPIO | Activity diagram"];
+  node [shape=box, style="rounded,filled", fillcolor="#F0F5FA", color="#40566D", fontname="DejaVu Sans", fontsize=10, margin="0.13,0.09"];
+  edge [color="#506477", fontname="DejaVu Sans", fontsize=9, arrowsize=0.75];
+  start [label="", shape="circle", style="filled", fillcolor="#263C50", width=".16", fixedsize="true"];
+  reset [label="Reset: OUT=DIR=IRQ_ENABLE=IRQ_RISE=IRQ_FALL=IRQ_STATUS=0\nInitialize synchronizer; pads high-Z"];
+  fork [label="", shape="rect", height=".08", width="3", fixedsize="true", fillcolor="#263C50"];
+  start -> reset [label=""];
+  reset -> fork [label=""];
+  subgraph cluster_bus { label="TileLink TL-UL transaction activity"; color="#A1B3C4"; style="rounded"; fontname="DejaVu Sans"; fontsize=12;
+  req [label="Wait for request\nA_VALID & A_READY"];
+  validate [label="Legal address, size, lanes\nand register permission?", shape="diamond"];
+  rw [label="Read or write?", shape="diamond"];
+  rd [label="Read snapshot of register\nNo read side effects"];
+  wr [label="Apply byte mask\nRW / W1S / W1C / W1T"];
+  bad [label="D_DENIED=1; denied read also D_CORRUPT=1"];
+  reply [label="Return / hold response\nOne A handshake; hold D response until D_READY"];
+  req -> validate [label=""];
+  validate -> rw [label="[yes]"];
+  validate -> bad [label="[no]"];
+  rw -> rd [label="[read]"];
+  rw -> wr [label="[write]"];
+  rd -> reply [label=""];
+  wr -> reply [label=""];
+  bad -> reply [label=""];
+  }
+  subgraph cluster_pins { label="GPIO sampling activity"; color="#A1B3C4"; style="rounded"; fontname="DejaVu Sans"; fontsize=12;
+  sample [label="Sample pads through two flip-flops"];
+  detectedge [label="Compare synchronized IN to previous IN\nQualify by input direction and rise/fall masks"];
+  latch [label="Latch selected edges into IRQ_STATUS\nSet dominates same-cycle W1C"];
+  drive [label="Drive gpio_o=OUT, gpio_oe=DIR\nInput mode: pad high-Z from GPIO"];
+  sample -> detectedge [label=""];
+  detectedge -> latch [label=""];
+  latch -> drive [label=""];
+  }
+  fork -> req [label=""];
+  fork -> sample [label=""];
+  join [label="", shape="rect", height=".08", width="3", fixedsize="true", fillcolor="#263C50"];
+  reply -> join [label=""];
+  drive -> join [label=""];
+  irq [label="IRQ = OR(IRQ_STATUS & IRQ_ENABLE)"];
+  again [label="Reset asserted?", shape="diamond"];
+  join -> irq [label=""];
+  irq -> again [label=""];
+  again -> reset [label="[yes]", constraint="false"];
+  again -> fork [label="[no: next cycle]", constraint="false"];
+  note [label="Conceptual per-cycle fork/join: bus waiting never blocks pin sampling.", shape="note", style="filled", fillcolor="#FFF7E5"];
+  note -> fork [label="", style="dashed", arrowhead="none", constraint="false"];
 }

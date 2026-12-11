@@ -1,64 +1,40 @@
-digraph behavioral_state_wb {
-  node [shape = circle, style=filled, fillcolor=lightblue];
-  
-  // Estados
-  IDLE [label="IDLE"];
-  ADDRESS_PHASE [label="ADDRESSESS\nPHASE"];
-  DATA_PHASE [label="DATA\nPHASE"];
-  ACK_PHASE [label="ACKNOWLEDGE\nPHASE"];
-  ERROR [label="ERROR"];
-
-  // Transiciones
-  IDLE -> ADDRESS_PHASE [label="Address\nRequest"];
-  ADDRESS_PHASE -> DATA_PHASE [label="Address\nAcknowledge"];
-  ADDRESS_PHASE -> ERROR [label="Address\nError"];
-  DATA_PHASE -> ACK_PHASE [label="Data\nAcknowledge"];
-  DATA_PHASE -> ERROR [label="Data\nError"];
-  ACK_PHASE -> IDLE [label="ACK"];
-  ACK_PHASE -> ERROR [label="ACK\nError"];
-  ERROR -> IDLE [label="Reset"];
-
-  // Subestados de la fase de datos
-  subgraph cluster_data_phase {
-    label = " DATA PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT [label="WAIT"];
-    WRITE [label="WRITE"];
-    READ [label="READ"];
-    ERROR -> WAIT [label="Reset"];
-    DATA_PHASE -> WAIT [label="Start"];
-    WAIT -> WRITE [label="Write\nRequest"];
-    WAIT -> READ [label="Read\nRequest"];
-    WRITE -> WAIT [label="Write\nAcknowledge"];
-    READ -> WAIT [label="Read\nAcknowledge"];
+digraph "WB_GPIO_State_machine_diagram" {
+  graph [rankdir=TB, bgcolor="white", pad=0.25, nodesep=0.35, ranksep=0.6, fontname="DejaVu Sans", fontsize=19, labelloc=t, label="WB GPIO | State machine diagram"];
+  node [shape=box, style="rounded,filled", fillcolor="#F0F5FA", color="#40566D", fontname="DejaVu Sans", fontsize=10, margin="0.13,0.09"];
+  edge [color="#506477", fontname="DejaVu Sans", fontsize=9, arrowsize=0.75];
+  subgraph cluster_bus { label="Wishbone B4 Classic adapter"; color="#A1B3C4"; style="rounded"; fontname="DejaVu Sans"; fontsize=12;
+  bi [label="", shape="circle", style="filled", fillcolor="#263C50", width=".16", fixedsize="true"];
+  idle [label="IDLE"];
+  wait [label="REQUEST / wait if needed"];
+  ack [label="ACK / successful termination"];
+  err [label="ERR / failed termination"];
+  bi -> idle [label=""];
+  idle -> wait [label="CYC_I & STB_I"];
+  wait -> wait [label="not ready / no termination"];
+  wait -> ack [label="valid & ready"];
+  wait -> err [label="invalid & ready"];
+  wait -> idle [label="CYC_I or STB_I withdrawn / no commit"];
+  ack -> idle [label="termination edge"];
+  err -> idle [label="termination edge"];
   }
-
-  // Subestados de la fase de dirección
-  subgraph cluster_address_phase {
-    label = " ADDRESS PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_ADDRESS [label="WAIT"];
-    ADDRESS [label="ADDRESSESS"];
-    ERROR -> WAIT_ADDRESS [label="Reset"];
-    ADDRESS_PHASE -> WAIT_ADDRESS [label="Start"];
-    WAIT_ADDRESS -> ADDRESS [label="Address\nRequest"];
-    ADDRESS -> ADDRESS_PHASE [label="Address\nAcknowledge"];
+  subgraph cluster_pin { label="Per-pin output enable"; color="#A1B3C4"; style="rounded"; fontname="DejaVu Sans"; fontsize=12;
+  pi [label="", shape="circle", style="filled", fillcolor="#263C50", width=".16", fixedsize="true"];
+  input [label="INPUT / gpio_oe=0"];
+  output [label="OUTPUT / gpio_oe=1, gpio_o=OUT"];
+  pi -> input [label=""];
+  input -> output [label="DIR write sets bit"];
+  output -> input [label="DIR cleared or reset"];
+  output -> output [label="OUT / SET / CLR / TOGGLE"];
   }
-
-  // Subestados de la fase de ACK
-  subgraph cluster_ack_phase {
-    label = " DATA PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_ACK [label="WAIT"];
-    ACK [label="ACKNOWLEDGE"];
-    ERROR -> WAIT_ACK [label="Reset"];
-    ACK_PHASE -> WAIT_ACK [label="Start"];
-    WAIT_ACK -> ACK [label="ACK"];
+  subgraph cluster_irq { label="Per-pin sticky interrupt"; color="#A1B3C4"; style="rounded"; fontname="DejaVu Sans"; fontsize=12;
+  ii [label="", shape="circle", style="filled", fillcolor="#263C50", width=".16", fixedsize="true"];
+  clear [label="CLEAR / status=0"];
+  pending [label="PENDING / status=1"];
+  ii -> clear [label=""];
+  clear -> pending [label="selected synchronized edge"];
+  pending -> pending [label="new edge or no clear"];
+  pending -> clear [label="W1C & no new edge; or reset"];
   }
+  note [label="Orthogonal regions: bus, per-pin direction, and per-pin interrupt.\nIRQ_ENABLE only gates the output; edge selection is input-mode only.\nReset overrides all regions; same-cycle selected edge wins over W1C.", shape="note", style="filled", fillcolor="#FFF7E5"];
+  note -> input [label="", style="dashed", arrowhead="none"];
 }

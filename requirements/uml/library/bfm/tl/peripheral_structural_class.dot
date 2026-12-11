@@ -1,24 +1,24 @@
-digraph structural_class_tl {
-  // tl bus node
-  biu_bus [label="{tl bus|+ ClockFrequency : int|+ DataWidth : int|+ SupportsBurst : bool|+ SupportsMultiMaster : bool|+ SupportsProtocols : bool}" shape=record];
-  
-  // tl Master node
-  biuMaster [label="{biuMaster|+ ID : int|+ Priority : int}" shape=record];
-  
-  // tl Slave node
-  biuSlave [label="{biuSlave|+ ID : int}" shape=record];
-  
-  // tl bus to tl Master relationship
-  biu_bus -> biuMaster [label="Controls"];
-  
-  // tl bus to tl Slave relationship
-  biu_bus -> biuSlave [label="Connected to"];
-  
-  // Additional attributes for tl Master
-  biuMaster -> biu_Arbitration [label="Uses"];
-  biu_Arbitration [label="{biu_Arbitration|+ ArbitrationType : string}" shape=record];
-  
-  // Additional attributes for tl Slave
-  biuSlave -> biu_Protocol [label="Uses"];
-  biu_Protocol [label="{biu_Protocol|+ ProtocolVersion : string}" shape=record];
+digraph "TL_GPIO_Class_diagram" {
+  graph [rankdir=TB, bgcolor="white", pad=0.25, nodesep=0.35, ranksep=0.6, fontname="DejaVu Sans", fontsize=19, labelloc=t, label="TL GPIO | Class diagram"];
+  node [shape=box, style="rounded,filled", fillcolor="#F0F5FA", color="#40566D", fontname="DejaVu Sans", fontsize=10, margin="0.13,0.09"];
+  edge [color="#506477", fontname="DejaVu Sans", fontsize=9, arrowsize=0.75];
+  adapter [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#40566D" BGCOLOR="#F6F9FC"><TR><TD BGCOLOR="#DCE8F3"><B>GPIOTL</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">D response buffer; source/size; denied flag</TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">+ tick(bus_inputs, gpio_i): BusOutputs<BR ALIGN="LEFT"/>+ decode_a()<BR ALIGN="LEFT"/>+ execute_request()<BR ALIGN="LEFT"/>+ hold_d()</TD></TR></TABLE>>];
+  bus [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#40566D" BGCOLOR="#F6F9FC"><TR><TD BGCOLOR="#DCE8F3"><B>«abstract» GPIOBus</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">+ base_addr: uint32<BR ALIGN="LEFT"/>+ data_width: integer = 32<BR ALIGN="LEFT"/>+ addr_width: integer = 32</TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">+ decode(address): Register<BR ALIGN="LEFT"/>+ byte_mask(lanes): uint32<BR ALIGN="LEFT"/>+ read(address): uint32<BR ALIGN="LEFT"/>+ write(address, data, lanes)<BR ALIGN="LEFT"/>+ reset()</TD></TR></TABLE>>];
+  core [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#40566D" BGCOLOR="#F6F9FC"><TR><TD BGCOLOR="#DCE8F3"><B>GPIOCore</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">+ pin_count: integer = 32<BR ALIGN="LEFT"/>+ gpio_i, gpio_o, gpio_oe: bit[N]<BR ALIGN="LEFT"/>- sync1, sync2, previous: bit[N]</TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">+ tick(gpio_i)<BR ALIGN="LEFT"/>+ reset()<BR ALIGN="LEFT"/>+ detect_edges(): bit[N]<BR ALIGN="LEFT"/>+ drive_outputs()</TD></TR></TABLE>>];
+  reg [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#40566D" BGCOLOR="#F6F9FC"><TR><TD BGCOLOR="#DCE8F3"><B>RegisterBank</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">+ IN: uint32 {readOnly}<BR ALIGN="LEFT"/>+ OUT, DIR: uint32<BR ALIGN="LEFT"/>+ IRQ_ENABLE, IRQ_RISE, IRQ_FALL: uint32<BR ALIGN="LEFT"/>+ IRQ_STATUS: uint32</TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">+ read(offset): uint32<BR ALIGN="LEFT"/>+ write(offset, value, byte_mask)<BR ALIGN="LEFT"/>+ update_status(edges, clear_mask)</TD></TR></TABLE>>];
+  irq [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#40566D" BGCOLOR="#F6F9FC"><TR><TD BGCOLOR="#DCE8F3"><B>InterruptLogic</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">+ irq: bool</TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">+ selected_edges(current, previous, dir, rise, fall)<BR ALIGN="LEFT"/>+ pending(status, enable): bool</TD></TR></TABLE>>];
+  cfg [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#40566D" BGCOLOR="#F6F9FC"><TR><TD BGCOLOR="#DCE8F3"><B>«datatype» GPIOConfig</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">pin_count: 1..32 = 32<BR ALIGN="LEFT"/>base_addr: uint32 = 0x00000000<BR ALIGN="LEFT"/>reset_direction: uint32 = 0<BR ALIGN="LEFT"/>reset_output: uint32 = 0</TD></TR></TABLE>>];
+  enum [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#40566D" BGCOLOR="#F6F9FC"><TR><TD BGCOLOR="#DCE8F3"><B>«enumeration» Register</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">IN = 0x00 (RO) — Synchronized pin input<BR ALIGN="LEFT"/>OUT = 0x04 (RW) — Output latch<BR ALIGN="LEFT"/>DIR = 0x08 (RW) — 1=output; 0=input / high-Z<BR ALIGN="LEFT"/>OUT_SET = 0x0C (WO) — Write 1 to set output bit<BR ALIGN="LEFT"/>OUT_CLR = 0x10 (WO) — Write 1 to clear output bit<BR ALIGN="LEFT"/>OUT_TOGGLE = 0x14 (WO) — Write 1 to toggle output bit<BR ALIGN="LEFT"/>IRQ_ENABLE = 0x18 (RW) — Per-pin interrupt enable<BR ALIGN="LEFT"/>IRQ_RISE = 0x1C (RW) — Rising edge select<BR ALIGN="LEFT"/>IRQ_FALL = 0x20 (RW) — Falling edge select<BR ALIGN="LEFT"/>IRQ_STATUS = 0x24 (RW1C) — Sticky edge flags; write 1 to clear</TD></TR></TABLE>>];
+  signals [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#40566D" BGCOLOR="#F6F9FC"><TR><TD BGCOLOR="#DCE8F3"><B>«datatype» TLBusSignals</B></TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">A_VALID, A_OPCODE, A_PARAM, A_SIZE, A_SOURCE,<BR ALIGN="LEFT"/>A_ADDRESS, A_MASK, A_DATA, A_CORRUPT, D_READY</TD></TR><HR/><TR><TD ALIGN="LEFT" BALIGN="LEFT">A_READY, D_VALID, D_OPCODE, D_PARAM, D_SIZE,<BR ALIGN="LEFT"/>D_SOURCE, D_SINK, D_DATA, D_DENIED, D_CORRUPT</TD></TR></TABLE>>];
+  adapter -> bus [label="generalization", arrowhead="empty"];
+  bus -> core [label="1", dir="both", arrowtail="diamond", arrowhead="none"];
+  core -> reg [label="1", dir="both", arrowtail="diamond", arrowhead="none"];
+  core -> irq [label="1", dir="both", arrowtail="diamond", arrowhead="none"];
+  core -> cfg [label="1", dir="both", arrowtail="diamond", arrowhead="none"];
+  reg -> enum [label="«use»", style="dashed", arrowhead="open"];
+  adapter -> signals [label="«use»", style="dashed", arrowhead="open"];
+  n [label="N = pin_count; upper unused bits read zero and ignore writes.\nM = byte_mask AND pin_mask; V = write_data AND M.\nRW: (old AND NOT M) OR V; SET: OUT OR V; CLR: OUT AND NOT V; TOGGLE: OUT XOR V.\nIRQ_STATUS_next = (old AND NOT W1C_mask) OR selected_edges.\nEdges = NOT DIR AND ((IN AND NOT previous AND IRQ_RISE) OR (NOT IN AND previous AND IRQ_FALL)).\nIRQ_ENABLE gates IRQ only, not sticky event capture.", shape="note", style="filled", fillcolor="#FFF7E5"];
+  n -> reg [label="", style="dashed", arrowhead="none", constraint="false"];
+  scope [label="TL-UL single-beat Get/PutFullData/PutPartialData;\nno coherence, atomics or multibeat", shape="note", style="filled", fillcolor="#FFF7E5"];
+  scope -> adapter [label="", style="dashed", arrowhead="none", constraint="false"];
 }

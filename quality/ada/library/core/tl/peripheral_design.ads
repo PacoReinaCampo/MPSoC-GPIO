@@ -1,21 +1,3 @@
------------------------------------------------------------------------------------
---                                            __ _      _     _                  --
---                                           / _(_)    | |   | |                 --
---                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 --
---               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 --
---              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 --
---               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 --
---                  | |                                                          --
---                  |_|                                                          --
---                                                                               --
---                                                                               --
---              Peripheral-NTM for MPSoC                                         --
---              Neural Turing Machine for MPSoC                                  --
---                                                                               --
------------------------------------------------------------------------------------
-
------------------------------------------------------------------------------------
---                                                                               --
 -- Copyright (c) 2020-2024 by the author(s)                                      --
 --                                                                               --
 -- Permission is hereby granted, free of charge, to any person obtaining a copy  --
@@ -40,39 +22,86 @@
 -- Author(s):                                                                    --
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>                           --
 --                                                                               --
------------------------------------------------------------------------------------
 
-with Ada.Text_IO;
-use Ada.Text_IO;
+with Interfaces;
 
-package peripheral_design is
+package Peripheral_Design is
+   subtype Word is Interfaces.Unsigned_32;
+   use type Word;
 
-  procedure peripheral_scalar_adder (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  );
+   Reg_Mode : constant Word := 0;
+   Reg_Direction : constant Word := 4;
+   Reg_Output : constant Word := 8;
+   Reg_Input : constant Word := 12;
+   Reg_Trigger_Type : constant Word := 16;
+   Reg_Trigger_Low : constant Word := 20;
+   Reg_Trigger_High : constant Word := 24;
+   Reg_Trigger_Status : constant Word := 28;
+   Reg_IRQ_Enable : constant Word := 32;
 
-  procedure peripheral_scalar_substractor (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  );
+   Decode_Error : exception;
+   Access_Error : exception;
 
-  procedure peripheral_scalar_multiplier (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  );
+   type Configuration is record
+      Base_Address : Word := 0;
+      Id_Width : Positive range 1 .. 16 := 4;
+      GPIO_Width : Positive range 1 .. 32 := 32;
+   end record;
 
-  procedure peripheral_scalar_divider (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  );
+   type Bus_Input is record
+      A_Valid, A_Corrupt, D_Ready, Reset : Boolean := False;
+      A_Opcode : Natural := 4;
+      A_Param, A_Source : Natural := 0;
+      A_Size : Natural := 2;
+      A_Address, A_Data : Word := 0;
+      A_Mask : Word := 15;
+   end record;
 
-end peripheral_design;
+   type Bus_Output is record
+      A_Ready, D_Valid, D_Denied, D_Corrupt : Boolean := False;
+      D_Opcode, D_Param, D_Size, D_Source, D_Sink : Natural := 0;
+      D_Data : Word := 0;
+   end record;
+
+   type Core_Input is record
+      GPIO_I : Word := 0;
+   end record;
+
+   type Core_Output is record
+      GPIO_O, GPIO_OE : Word := 0;
+      IRQ : Boolean := False;
+   end record;
+
+   type Model is private;
+
+   --  Configure a fresh device and validate the address window.
+   procedure Initialize (Device : in out Model; Config : Configuration := (others => <>));
+
+   --  Return sampled bus and peripheral outputs, then advance one clock edge.
+   procedure Tick
+     (Device  : in out Model;
+      Signals : Bus_Input;
+      Inputs  : Core_Input;
+      Reply   : out Bus_Output;
+      Outputs : out Core_Output);
+
+private
+
+   type Port_State is record
+      Response : Bus_Output;
+   end record;
+
+   type Core_State is record
+      Mode, Direction, Latch : Word := 0;
+      Sync_First, Sync_Level, Previous_Level : Word := 0;
+      Edge_Mode, Low_Enable, High_Enable : Word := 0;
+      Pending, IRQ_Enable, Events : Word := 0;
+   end record;
+
+   type Model is record
+      Config : Configuration;
+      Window : Interfaces.Unsigned_64 := 0;
+      Port : Port_State;
+      Core : Core_State;
+   end record;
+end Peripheral_Design;
