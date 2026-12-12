@@ -1,21 +1,3 @@
-///////////////////////////////////////////////////////////////////////////////////
-//                                            __ _      _     _                  //
-//                                           / _(_)    | |   | |                 //
-//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 //
-//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 //
-//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 //
-//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 //
-//                  | |                                                          //
-//                  |_|                                                          //
-//                                                                               //
-//                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
-//                                                                               //
-///////////////////////////////////////////////////////////////////////////////////
-
-///////////////////////////////////////////////////////////////////////////////////
-//                                                                               //
 // Copyright (c) 2020-2024 by the author(s)                                      //
 //                                                                               //
 // Permission is hereby granted, free of charge, to any person obtaining a copy  //
@@ -42,38 +24,52 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-#include <assert.h>
+#include "../../../library/core/apb4/peripheral_design.h"
+
 #include <stdio.h>
 #include <stdlib.h>
-#include <time.h>
 
-#include "../../../library/bfm/ahb4/peripheral_design.h"
+#define CHECK(expression)                                                                          \
+    do {                                                                                           \
+        if (!(expression)) {                                                                       \
+            fprintf(stderr, "%s:%d: %s\n", "GPIO / APB4", __LINE__, #expression);                  \
+            peripheral_destroy(model);                                                             \
+            return EXIT_FAILURE;                                                                   \
+        }                                                                                          \
+    } while (0)
 
-int main() {
-  srand(time(NULL));
+int main(void)
+{
+    peripheral_config config = peripheral_defaults();
+    peripheral_design *model = peripheral_create(&config);
+    peripheral_input idle = {0};
+    uint32_t value;
+    CHECK(model != NULL);
+    CHECK(peripheral_cycle(model) == 0);
+    idle.reset = true;
+    peripheral_tick(model, idle);
+    idle.reset = false;
+    CHECK(peripheral_cycle(model) == 1);
 
-  int random_integer = rand();
+    value = 3;
+    CHECK(peripheral_transfer(model, true, GPIO_MODE, 4, &value) == PERIPHERAL_OK);
+    value = 7;
+    CHECK(peripheral_transfer(model, true, GPIO_DIRECTION, 4, &value) == PERIPHERAL_OK);
+    CHECK(peripheral_transfer(model, true, GPIO_OUTPUT, 4, &value) == PERIPHERAL_OK);
+    peripheral_output out = peripheral_tick(model, idle);
+    CHECK(out.gpio_o == 4 && out.gpio_oe == 4);
+    value = 1;
+    CHECK(peripheral_transfer(model, true, GPIO_TR_TYPE, 4, &value) == PERIPHERAL_OK);
+    CHECK(peripheral_transfer(model, true, GPIO_TR_LVL1, 4, &value) == PERIPHERAL_OK);
+    CHECK(peripheral_transfer(model, true, GPIO_IRQ_ENA, 4, &value) == PERIPHERAL_OK);
+    idle.gpio_i = 1;
+    for (unsigned i = 0; i < 3; ++i)
+        peripheral_tick(model, idle);
+    CHECK(peripheral_tick(model, idle).irq_o);
+    CHECK(peripheral_transfer(model, true, GPIO_TR_STAT, 4, &value) == PERIPHERAL_OK);
+    CHECK(!peripheral_tick(model, idle).irq_o);
 
-  double data_a_in = (double)random_integer / RAND_MAX;
-  double data_b_in = (double)random_integer / RAND_MAX;
-
-  double data_out;
-
-  data_out = data_a_in + data_b_in;
-
-  assert(peripheral_scalar_adder(data_a_in, data_b_in) == data_out);
-
-  data_out = data_a_in - data_b_in;
-
-  assert(peripheral_scalar_subtractor(data_a_in, data_b_in) == data_out);
-
-  data_out = data_a_in * data_b_in;
-
-  assert(peripheral_scalar_multiplier(data_a_in, data_b_in) == data_out);
-
-  data_out = data_a_in / data_b_in;
-
-  assert(peripheral_scalar_divider(data_a_in, data_b_in) == data_out);
-
-  return 0;
+    peripheral_destroy(model);
+    puts("GPIO / APB4 passed");
+    return EXIT_SUCCESS;
 }
