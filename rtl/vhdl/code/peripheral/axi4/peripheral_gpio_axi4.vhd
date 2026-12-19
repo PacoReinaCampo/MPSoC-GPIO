@@ -147,6 +147,8 @@ architecture rtl of peripheral_gpio_axi4 is
   signal w_id_q      : std_logic_vector(ID_WIDTH-1 downto 0);
   signal w_addr_q    : std_logic_vector(ADDR_WIDTH-1 downto 0);
   signal w_rem_q     : unsigned(7 downto 0);
+  signal w_size_q    : std_logic_vector(2 downto 0);
+  signal w_len_q     : std_logic_vector(7 downto 0);
   signal w_burst_q   : std_logic_vector(1 downto 0);
   signal w_resp_q    : std_logic_vector(1 downto 0);
 
@@ -157,6 +159,8 @@ architecture rtl of peripheral_gpio_axi4 is
   signal r_id_q      : std_logic_vector(ID_WIDTH-1 downto 0);
   signal r_addr_q    : std_logic_vector(ADDR_WIDTH-1 downto 0);
   signal r_rem_q     : unsigned(7 downto 0);
+  signal r_size_q    : std_logic_vector(2 downto 0);
+  signal r_len_q     : std_logic_vector(7 downto 0);
   signal r_burst_q   : std_logic_vector(1 downto 0);
 
   signal mode_reg            : std_logic_vector(DATA_WIDTH-1 downto 0);
@@ -179,6 +183,27 @@ architecture rtl of peripheral_gpio_axi4 is
   ------------------------------------------------------------------------------
   -- Functions
   ------------------------------------------------------------------------------
+
+  -- INCR aligns the next beat. WRAP keeps the upper address bits unchanged.
+  function next_addr (
+    addr_i  : std_logic_vector(ADDR_WIDTH-1 downto 0);
+    size_i  : std_logic_vector(2 downto 0);
+    len_i   : std_logic_vector(7 downto 0);
+    burst_i : std_logic_vector(1 downto 0)
+  ) return std_logic_vector is
+    variable step : unsigned(ADDR_WIDTH-1 downto 0);
+    variable mask : unsigned(ADDR_WIDTH-1 downto 0);
+    variable incr : unsigned(ADDR_WIDTH-1 downto 0);
+  begin
+    step := shift_left(to_unsigned(1, ADDR_WIDTH), to_integer(unsigned(size_i)));
+    mask := shift_left(resize(unsigned(len_i), ADDR_WIDTH), to_integer(unsigned(size_i)));
+    incr := (unsigned(addr_i) or (step - 1)) + 1;
+    case burst_i is
+      when AXI_BURST_TYPE_INCR => return std_logic_vector(incr);
+      when AXI_BURST_TYPE_WRAP => return std_logic_vector((unsigned(addr_i) and not mask) or (incr and mask));
+      when others              => return addr_i;
+    end case;
+  end function next_addr;
 
   function is_oob (addr_i : std_logic_vector(ADDR_WIDTH-1 downto 0)) return boolean is
     constant ZERO_HI : std_logic_vector(ADDR_WIDTH-1 downto 6) := (others => '0');
@@ -277,6 +302,8 @@ begin
       w_id_q      <= (others => '0');
       w_addr_q    <= (others => '0');
       w_rem_q     <= (others => '0');
+      w_size_q    <= (others => '0');
+      w_len_q     <= (others => '0');
       w_burst_q   <= AXI_BURST_TYPE_INCR;
       w_resp_q    <= AXI_RESPONSE_OKAY;
 
@@ -302,6 +329,8 @@ begin
             w_id_q    <= awid;
             w_addr_q  <= awaddr;
             w_rem_q   <= unsigned(awlen);
+            w_size_q  <= awsize;
+            w_len_q   <= awlen;
             w_burst_q <= awburst;
             w_resp_q  <= AXI_RESPONSE_OKAY;
             w_state   <= W_DATA;
@@ -338,9 +367,7 @@ begin
               w_state <= W_RESP;
             else
               w_rem_q <= w_rem_q - 1;
-              if w_burst_q = AXI_BURST_TYPE_INCR then
-                w_addr_q <= std_logic_vector(unsigned(w_addr_q) + to_unsigned(STRB_WIDTH, ADDR_WIDTH));
-              end if;
+              w_addr_q <= next_addr(w_addr_q, w_size_q, w_len_q, w_burst_q);
             end if;
           end if;
 
@@ -368,6 +395,8 @@ begin
       r_id_q    <= (others => '0');
       r_addr_q  <= (others => '0');
       r_rem_q   <= (others => '0');
+      r_size_q  <= (others => '0');
+      r_len_q   <= (others => '0');
       r_burst_q <= AXI_BURST_TYPE_INCR;
     elsif rising_edge(aclk) then
       case r_state is
@@ -380,12 +409,10 @@ begin
             rvalid_q  <= '1';
             rid       <= arid;
             r_id_q    <= arid;
-            if arburst = AXI_BURST_TYPE_INCR then
-              r_addr_q <= std_logic_vector(unsigned(araddr) + to_unsigned(STRB_WIDTH, ADDR_WIDTH));
-            else
-              r_addr_q <= araddr;
-            end if;
+            r_addr_q  <= next_addr(araddr, arsize, arlen, arburst);
             r_rem_q   <= unsigned(arlen);
+            r_size_q  <= arsize;
+            r_len_q   <= arlen;
             r_burst_q <= arburst;
             if unsigned(arlen) = 0 then
               rlast_q <= '1';
@@ -426,9 +453,7 @@ begin
                                       tr_type_reg, tr_lvl0_reg, tr_lvl1_reg, tr_stat_reg, irq_ena_reg);
                 rresp <= AXI_RESPONSE_OKAY;
               end if;
-              if r_burst_q = AXI_BURST_TYPE_INCR then
-                r_addr_q <= std_logic_vector(unsigned(r_addr_q) + to_unsigned(STRB_WIDTH, ADDR_WIDTH));
-              end if;
+              r_addr_q <= next_addr(r_addr_q, r_size_q, r_len_q, r_burst_q);
             end if;
           end if;
       end case;

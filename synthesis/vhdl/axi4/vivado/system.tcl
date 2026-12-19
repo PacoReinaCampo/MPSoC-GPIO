@@ -42,24 +42,25 @@
 ##                                                                               ##
 ###################################################################################
 
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/code/pkg/peripheral/axi4/peripheral_axi4_pkg.vhd
+set sources [list \
+  ../../../../rtl/vhdl/code/pkg/peripheral/axi4/peripheral_axi4_pkg.vhd \
+  ../../../../rtl/vhdl/code/peripheral/axi4/peripheral_gpio_axi4.vhd]
 
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/code/peripheral/axi4/peripheral_axi42ahb4.vhd
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/code/peripheral/axi4/peripheral_gpio_axi4.vhd
-
-read_vhdl -vhdl2008 peripheral_gpio_synthesis.vhd
-
+read_vhdl -vhdl2008 $sources
+read_vhdl -vhdl2008 ../ip/src/peripheral_gpio_axi4_vhdl.vhd
 read_xdc system.xdc
 
-synth_design -part xc7z020-clg484-1 -top peripheral_gpio_synthesis
+synth_design -part xc7z020clg484-1 -mode out_of_context -top peripheral_gpio_axi4_vhdl
 
 opt_design
 place_design
 route_design
 
-report_utilization
-report_timing
+report_utilization -file utilization.rpt
+report_timing_summary -file timing.rpt
 
 write_edif -force system.edif
-write_bitstream -force system.bit
+write_checkpoint -force system.dcp
+
+close_project
+source package.tcl

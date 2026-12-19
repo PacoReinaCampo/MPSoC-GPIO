@@ -140,6 +140,8 @@ module peripheral_gpio_axi4 #(
   reg  [  ID_WIDTH-1:0] w_id_q;
   reg  [ADDR_WIDTH-1:0] w_addr_q;
   reg  [           7:0] w_rem_q;
+  reg  [           2:0] w_size_q;
+  reg  [           7:0] w_len_q;
   reg  [           1:0] w_burst_q;
   reg  [           1:0] w_resp_q;
 
@@ -148,6 +150,8 @@ module peripheral_gpio_axi4 #(
   reg  [  ID_WIDTH-1:0] r_id_q;
   reg  [ADDR_WIDTH-1:0] r_addr_q;
   reg  [           7:0] r_rem_q;
+  reg  [           2:0] r_size_q;
+  reg  [           7:0] r_len_q;
   reg  [           1:0] r_burst_q;
 
   // Control registers
@@ -175,6 +179,27 @@ module peripheral_gpio_axi4 #(
   //////////////////////////////////////////////////////////////////////////////
   // Functions
   //////////////////////////////////////////////////////////////////////////////
+
+  // INCR aligns the next beat. WRAP keeps the upper address bits unchanged.
+  function automatic [ADDR_WIDTH-1:0] next_addr;
+    input [ADDR_WIDTH-1:0] addr_i;
+    input [           2:0] size_i;
+    input [           7:0] len_i;
+    input [           1:0] burst_i;
+    reg   [ADDR_WIDTH-1:0] step;
+    reg   [ADDR_WIDTH-1:0] mask;
+    reg   [ADDR_WIDTH-1:0] incr;
+    begin
+      step = 1 << size_i;
+      mask = len_i << size_i;
+      incr = (addr_i | (step - 1'b1)) + 1'b1;
+      case (burst_i)
+        AXI_BURST_TYPE_INCR: next_addr = incr;
+        AXI_BURST_TYPE_WRAP: next_addr = (addr_i & ~mask) | (incr & mask);
+        default:             next_addr = addr_i;
+      endcase
+    end
+  endfunction
 
   function automatic is_oob;
     input [ADDR_WIDTH-1:0] addr_i;
@@ -250,6 +275,8 @@ module peripheral_gpio_axi4 #(
       w_id_q      <= {ID_WIDTH{1'b0}};
       w_addr_q    <= {ADDR_WIDTH{1'b0}};
       w_rem_q     <= 8'd0;
+      w_size_q    <= 3'd0;
+      w_len_q     <= 8'd0;
       w_burst_q   <= AXI_BURST_TYPE_INCR;
       w_resp_q    <= AXI_RESPONSE_OKAY;
 
@@ -275,6 +302,8 @@ module peripheral_gpio_axi4 #(
             w_id_q    <= awid;
             w_addr_q  <= awaddr;
             w_rem_q   <= awlen;
+            w_size_q  <= awsize;
+            w_len_q   <= awlen;
             w_burst_q <= awburst;
             w_resp_q  <= AXI_RESPONSE_OKAY;
             w_state   <= W_DATA;
@@ -308,9 +337,7 @@ module peripheral_gpio_axi4 #(
               w_state <= W_RESP;
             end else begin
               w_rem_q <= w_rem_q - 8'd1;
-              if (w_burst_q == AXI_BURST_TYPE_INCR) begin
-                w_addr_q <= w_addr_q + STRB_WIDTH;
-              end
+              w_addr_q <= next_addr(w_addr_q, w_size_q, w_len_q, w_burst_q);
             end
           end
         end
@@ -346,6 +373,8 @@ module peripheral_gpio_axi4 #(
       r_id_q    <= {ID_WIDTH{1'b0}};
       r_addr_q  <= {ADDR_WIDTH{1'b0}};
       r_rem_q   <= 8'd0;
+      r_size_q  <= 3'd0;
+      r_len_q   <= 8'd0;
       r_burst_q <= AXI_BURST_TYPE_INCR;
     end else begin
       case (r_state)
@@ -358,8 +387,10 @@ module peripheral_gpio_axi4 #(
             rvalid    <= 1'b1;
             rid       <= arid;
             r_id_q    <= arid;
-            r_addr_q  <= (arburst == AXI_BURST_TYPE_INCR) ? (araddr + STRB_WIDTH) : araddr;
+            r_addr_q  <= next_addr(araddr, arsize, arlen, arburst);
             r_rem_q   <= arlen;
+            r_size_q  <= arsize;
+            r_len_q   <= arlen;
             r_burst_q <= arburst;
             rlast     <= (arlen == 8'd0);
             if (is_oob(araddr)) begin
@@ -393,9 +424,7 @@ module peripheral_gpio_axi4 #(
                                       tr_type_reg, tr_lvl0_reg, tr_lvl1_reg, tr_stat_reg, irq_ena_reg);
                 rresp <= AXI_RESPONSE_OKAY;
               end
-              if (r_burst_q == AXI_BURST_TYPE_INCR) begin
-                r_addr_q <= r_addr_q + STRB_WIDTH;
-              end
+              r_addr_q <= next_addr(r_addr_q, r_size_q, r_len_q, r_burst_q);
             end
           end
         end

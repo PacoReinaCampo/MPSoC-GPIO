@@ -9,7 +9,7 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              MPSoC-UART CPU                                                   ##
+##              MPSoC-GPIO CPU                                                   ##
 ##              Synthesis Test Makefile                                          ##
 ##                                                                               ##
 ###################################################################################
@@ -43,18 +43,18 @@
 ###################################################################################
 
 # read design
-read_verilog -sv ../../../../rtl/verilog/code/pkg/peripheral/apb4/peripheral_apb4_pkg.sv
-
-read_verilog -sv ../../../../rtl/verilog/code/peripheral/apb4/peripheral_apb42ahb4.sv
 read_verilog -sv ../../../../rtl/verilog/code/peripheral/apb4/peripheral_gpio_apb4.sv
 
-read_verilog -sv peripheral_gpio_synthesis.sv
+# match the APB4 package widths
+chparam -set PADDR_SIZE 32 -set PDATA_SIZE 32 peripheral_gpio_apb4
 
 # elaborate design hierarchy
-hierarchy -check -top peripheral_gpio_synthesis
+hierarchy -check -top peripheral_gpio_apb4
 
 # improve design
 proc; opt; fsm; opt; memory; opt
+
+check -assert
 
 # map to internal cell library
 techmap; opt
@@ -67,6 +67,7 @@ abc -liberty cmos_cells.lib
 
 # clean
 clean
+stat
 
 # write synthesized design
 write_edif system.edif

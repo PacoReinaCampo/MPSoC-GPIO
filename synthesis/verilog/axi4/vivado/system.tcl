@@ -42,23 +42,25 @@
 ##                                                                               ##
 ###################################################################################
 
-read_verilog -sv ../../../../rtl/verilog/code/pkg/peripheral/axi4/peripheral_axi4_pkg.sv
+set sources [list \
+  ../../../../rtl/verilog/code/pkg/peripheral/axi4/peripheral_axi4_pkg.sv \
+  ../../../../rtl/verilog/code/peripheral/axi4/peripheral_gpio_axi4.sv]
 
-read_verilog -sv ../../../../rtl/verilog/code/peripheral/axi4/peripheral_axi42ahb4.sv
-read_verilog -sv ../../../../rtl/verilog/code/peripheral/axi4/peripheral_gpio_axi4.sv
-
-read_verilog -sv peripheral_gpio_synthesis.sv
-
+read_verilog -sv $sources
+read_verilog ../ip/src/peripheral_gpio_axi4_verilog.v
 read_xdc system.xdc
 
-synth_design -part xc7z020-clg484-1 -top peripheral_gpio_synthesis
+synth_design -part xc7z020clg484-1 -mode out_of_context -top peripheral_gpio_axi4_verilog
 
 opt_design
 place_design
 route_design
 
-report_utilization
-report_timing
+report_utilization -file utilization.rpt
+report_timing_summary -file timing.rpt
 
 write_edif -force system.edif
-write_bitstream -force system.bit
+write_checkpoint -force system.dcp
+
+close_project
+source package.tcl
