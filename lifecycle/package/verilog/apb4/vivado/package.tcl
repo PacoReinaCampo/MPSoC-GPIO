@@ -42,10 +42,16 @@
 ##                                                                               ##
 ###################################################################################
 
-# Package the Wishbone peripheral and its RTL sources.
-set ip_dir [file normalize ../ip]
+# Package the APB4 peripheral and its RTL sources.
+set script_dir [file dirname [file normalize [info script]]]
+set ip_dir [file normalize $script_dir/../ip]
+set rtl_dir [file normalize $script_dir/../../../../../rtl]
+
+set sources [list \
+  $rtl_dir/verilog/code/peripheral/apb4/peripheral_gpio_apb4.sv]
+
 file mkdir $ip_dir/src
-set top peripheral_gpio_wb_verilog
+set top peripheral_gpio_apb4_verilog
 
 create_project -in_memory -part xc7z020clg484-1
 set_property target_language Verilog [current_project]
@@ -63,8 +69,8 @@ update_compile_order -fileset sources_1
 ipx::package_project -root_dir $ip_dir -vendor queenfield.tech -library peripheral -taxonomy /UserIP -force_update_compile_order -force
 set core [ipx::current_core]
 set_property name $top $core
-set_property display_name {MPSoC GPIO WB (Verilog)} $core
-set_property description {GPIO with Wishbone interfaces} $core
+set_property display_name {MPSoC GPIO APB4 (Verilog)} $core
+set_property description {GPIO with APB4 interfaces} $core
 
 # Replace inferred interfaces with the exact port maps of this configuration.
 foreach item [ipx::get_bus_interfaces -of_objects $core] {
@@ -77,40 +83,46 @@ foreach item [ipx::get_address_spaces -of_objects $core] {
   ipx::remove_address_space [get_property name $item] $core
 }
 
-foreach name {s_wb} {
+foreach name {s_apb4} {
   set bus [ipx::add_bus_interface $name $core]
-  set_property bus_type_vlnv queenfield.tech:interface:wb:1.0 $bus
-  set_property abstraction_type_vlnv queenfield.tech:interface:wb_rtl:1.0 $bus
+  set_property bus_type_vlnv xilinx.com:interface:apb:1.0 $bus
+  set_property abstraction_type_vlnv queenfield.tech:interface:apb4_rtl:1.0 $bus
   set_property interface_mode slave $bus
   foreach {logical physical} {
-    CYC             cyc
-    ADR             adr
-    DAT_MOSI        dat_mosi
-    SEL             sel
-    WE              we
-    STB             stb
-    DAT_MISO        dat_miso
-    ACK             ack
-    ERR             err
+    PADDR           paddr
+    PSEL            psel
+    PENABLE         penable
+    PWRITE          pwrite
+    PSTRB           pstrb
+    PWDATA          pwdata
+    PRDATA          prdata
+    PREADY          pready
+    PSLVERR         pslverr
   } {
     set_property physical_name ${name}_$physical [ipx::add_port_map $logical $bus]
   }
+  set map [ipx::add_memory_map $name $core]
+  set_property slave_memory_map_ref $name $bus
+  set block [ipx::add_address_block reg0 $map]
+  set_property base_address 0 $block
+  set_property width 32 $block
+  set_property range 4096 $block
 }
 
-set reset [ipx::add_bus_interface wb_rst_i $core]
+set reset [ipx::add_bus_interface PRESETn $core]
 set_property bus_type_vlnv xilinx.com:signal:reset:1.0 $reset
 set_property abstraction_type_vlnv xilinx.com:signal:reset_rtl:1.0 $reset
 set_property interface_mode slave $reset
-set_property physical_name wb_rst_i [ipx::add_port_map RST $reset]
-set_property value ACTIVE_HIGH [ipx::add_bus_parameter POLARITY $reset]
+set_property physical_name PRESETn [ipx::add_port_map RST $reset]
+set_property value ACTIVE_LOW [ipx::add_bus_parameter POLARITY $reset]
 
-set clock [ipx::add_bus_interface wb_clk_i $core]
+set clock [ipx::add_bus_interface PCLK $core]
 set_property bus_type_vlnv xilinx.com:signal:clock:1.0 $clock
 set_property abstraction_type_vlnv xilinx.com:signal:clock_rtl:1.0 $clock
 set_property interface_mode slave $clock
-set_property physical_name wb_clk_i [ipx::add_port_map CLK $clock]
-set_property value s_wb [ipx::add_bus_parameter ASSOCIATED_BUSIF $clock]
-set_property value wb_rst_i [ipx::add_bus_parameter ASSOCIATED_RESET $clock]
+set_property physical_name PCLK [ipx::add_port_map CLK $clock]
+set_property value s_apb4 [ipx::add_bus_parameter ASSOCIATED_BUSIF $clock]
+set_property value PRESETn [ipx::add_bus_parameter ASSOCIATED_RESET $clock]
 
 ipx::create_xgui_files $core
 ipx::update_checksums $core

@@ -43,25 +43,34 @@
 ###################################################################################
 
 # Package the AXI4 slave and its RTL sources.
-set ip_dir [file normalize ../ip]
+set script_dir [file dirname [file normalize [info script]]]
+set ip_dir [file normalize $script_dir/../ip]
+set rtl_dir [file normalize $script_dir/../../../../../rtl]
+
+set sources [list \
+  $rtl_dir/vhdl/code/pkg/peripheral/axi4/peripheral_axi4_pkg.vhd \
+  $rtl_dir/vhdl/code/peripheral/axi4/peripheral_gpio_axi4.vhd]
+
 file mkdir $ip_dir/src
-set top peripheral_gpio_axi4_verilog
+set top peripheral_gpio_axi4_vhdl
 
 create_project -in_memory -part xc7z020clg484-1
-set_property target_language Verilog [current_project]
+set_property target_language VHDL [current_project]
 
 foreach source_file $sources {
   file copy -force $source_file $ip_dir/src
   add_files -norecurse $ip_dir/src/[file tail $source_file]
 }
-add_files -norecurse $ip_dir/src/peripheral_gpio_axi4_verilog.v
+add_files -norecurse $ip_dir/src/peripheral_gpio_axi4_vhdl.vhd
+set_property file_type {VHDL 2008} [get_files *.vhd]
+set_property file_type VHDL [get_files peripheral_gpio_axi4_vhdl.vhd]
 set_property top $top [current_fileset]
 update_compile_order -fileset sources_1
 
 ipx::package_project -root_dir $ip_dir -vendor queenfield.tech -library peripheral -taxonomy /UserIP -force_update_compile_order -force
 set core [ipx::current_core]
 set_property name $top $core
-set_property display_name {MPSoC GPIO AXI4 (Verilog)} $core
+set_property display_name {MPSoC GPIO AXI4 (VHDL)} $core
 set_property description {32-bit GPIO with AXI4 slave interface, programmable output enables and interrupt} $core
 
 # The GPIO accepts byte, half-word and word transfers.
