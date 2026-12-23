@@ -38,28 +38,36 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Route AXI4 monitor observations to the scoreboard.
 class peripheral_environment;
-  peripheral_agent      agent;
-  peripheral_scoreboard scoreboard;
+
+  // Stimulus and checking components for this test.
+  peripheral_agent                  agent;
+  peripheral_scoreboard             scoreboard;
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(virtual peripheral_design_if vif);
+  // Connect the agent and scoreboard through a shared mailbox.
+  function new(
+    /* Shared bus interface. */ virtual peripheral_design_if vif);
     monitor_to_scoreboard = new();
-    agent      = new(vif, monitor_to_scoreboard);
-    scoreboard = new(monitor_to_scoreboard);
+    agent                 = new(vif, monitor_to_scoreboard);
+    scoreboard            = new(monitor_to_scoreboard);
   endfunction
 
+  // Run the agent and checker until the expected number of comparisons completes.
   task run();
+    // Wait for the scoreboard to account for every generated transaction.
     int expected_total;
     expected_total = 2 * agent.generator.count + 1;
-    fork
+
+    // Allow comparisons to proceed while the agent drives requests.
+    fork : blk_test_workers
       agent.run();
       scoreboard.run();
     join_none
 
     wait (scoreboard.compare_cnt == expected_total);
-    if (scoreboard.errors != 0)
-      $fatal(1, "Peripheral classes AXI4 GPIO FAILED (%0d errors)", scoreboard.errors);
+    if (scoreboard.errors != 0) $fatal(1, "Peripheral classes AXI4 GPIO FAILED (%0d errors)", scoreboard.errors);
     $display("Peripheral classes AXI4 GPIO PASS (%0d transactions)", scoreboard.compare_cnt);
     $finish;
   endtask

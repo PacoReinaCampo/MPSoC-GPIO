@@ -38,27 +38,36 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Check APB4 slave model responses against the state predicted from monitored writes.
 class peripheral_scoreboard;
+
+  // Reference data, comparison counters and monitor connection.
   int compare_cnt;
   int errors;
-  logic [31:0] golden [0:63];
+  logic [31:0] golden[0:63];
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard);
+  // Initialize the reference model and connect the observation mailbox.
+  function new(
+    /* Transactions for checking. */ mailbox#(peripheral_transaction) monitor_to_scoreboard);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    compare_cnt = 0;
-    errors      = 0;
+    compare_cnt                = 0;
+    errors                     = 0;
     for (int i = 0; i < 64; i++) golden[i] = '0;
   endfunction
 
+  // Consume monitor observations in order and track comparison errors.
   task run();
+    // Observed transaction and comparison state.
     peripheral_transaction tr;
     forever begin
       monitor_to_scoreboard.get(tr);
+      // Keep comparison data local to the current transaction.
       begin
-        string msg;
-        bit oob;
-        logic [5:0] idx;
+        // Observed transaction and comparison state.
+        string       msg;
+        bit          oob;
+        logic  [5:0] idx;
         oob = (tr.addr[31:8] != 24'h0);
         idx = tr.addr[7:2];
         if (tr.err !== oob) begin
@@ -68,7 +77,7 @@ class peripheral_scoreboard;
         end else if (!oob) begin
           if (tr.is_write) begin
             for (int b = 0; b < 4; b++) begin
-              if (tr.strb[b]) golden[idx][8*b +: 8] = tr.wdata[8*b +: 8];
+              if (tr.strb[b]) golden[idx][8*b+:8] = tr.wdata[8*b+:8];
             end
           end else begin
             if (tr.rdata !== golden[idx]) begin

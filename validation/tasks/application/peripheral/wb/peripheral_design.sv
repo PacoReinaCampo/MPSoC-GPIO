@@ -40,10 +40,13 @@
 
 import peripheral_wb_pkg::*;
 
+// Expose the Wishbone GPIO signals to the testbench.
 module peripheral_design (
+  // Clock and reset for bus transfers.
   input  logic        wb_clk_i,
   input  logic        wb_rst_i,
   input  logic        wb_cyc_i,
+  // Wishbone request and response signals.
   input  logic [ 7:0] wb_adr_i,
   input  logic [31:0] wb_dat_i,
   input  logic [ 3:0] wb_sel_i,
@@ -58,29 +61,31 @@ module peripheral_design (
   output logic [31:0] ext_pad_o,
   output logic [31:0] ext_padoe_o
 );
+
+  // Pass the testbench bus and GPIO pins through to the peripheral.
   peripheral_gpio_wb #(
-    .WB_DATA_WIDTH         (32),
-    .WB_ADDR_WIDTH         (8),
-    .GPIO_WIDTH            (32),
-    .USE_IO_PAD_CLK        ("DISABLED"),
-    .REGISTER_GPIO_OUTPUTS ("DISABLED"),
-    .REGISTER_GPIO_INPUTS  ("DISABLED")
+    .WB_DATA_WIDTH        (32),
+    .WB_ADDR_WIDTH        (8),
+    .GPIO_WIDTH           (32),
+    .USE_IO_PAD_CLK       ("DISABLED"),
+    .REGISTER_GPIO_OUTPUTS("DISABLED"),
+    .REGISTER_GPIO_INPUTS ("DISABLED")
   ) u_dut (
-    .wb_clk_i    (wb_clk_i),
-    .wb_rst_i    (wb_rst_i),
-    .wb_cyc_i    (wb_cyc_i),
-    .wb_adr_i    (wb_adr_i),
-    .wb_dat_i    (wb_dat_i),
-    .wb_sel_i    (wb_sel_i),
-    .wb_we_i     (wb_we_i),
-    .wb_stb_i    (wb_stb_i),
-    .wb_dat_o    (wb_dat_o),
-    .wb_ack_o    (wb_ack_o),
-    .wb_err_o    (wb_err_o),
-    .wb_inta_o   (wb_inta_o),
-    .aux_i       (aux_i),
-    .ext_pad_i   (ext_pad_i),
-    .ext_pad_o   (ext_pad_o),
-    .ext_padoe_o (ext_padoe_o)
+    .wb_clk_i   (wb_clk_i),
+    .wb_rst_i   (wb_rst_i),
+    .wb_cyc_i   (wb_cyc_i),
+    .wb_adr_i   (wb_adr_i),
+    .wb_dat_i   (wb_dat_i),
+    .wb_sel_i   (wb_sel_i),
+    .wb_we_i    (wb_we_i),
+    .wb_stb_i   (wb_stb_i),
+    .wb_dat_o   (wb_dat_o),
+    .wb_ack_o   (wb_ack_o),
+    .wb_err_o   (wb_err_o),
+    .wb_inta_o  (wb_inta_o),
+    .aux_i      (aux_i),
+    .ext_pad_i  (ext_pad_i),
+    .ext_pad_o  (ext_pad_o),
+    .ext_padoe_o(ext_padoe_o)
   );
 endmodule

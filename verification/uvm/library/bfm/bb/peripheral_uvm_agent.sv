@@ -38,17 +38,24 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Group the Backbone stimulus and monitoring components.
 class peripheral_uvm_agent extends uvm_agent;
   `uvm_component_utils(peripheral_uvm_agent)
+
+  // Components sharing the bus and transfer stream.
   peripheral_uvm_driver    driver;
   peripheral_uvm_sequencer sequencer;
   peripheral_uvm_monitor   monitor;
 
-  function new(string name = "peripheral_uvm_agent", uvm_component parent = null);
+  // Pass the component identity and parent to UVM.
+  function new(input string name = "peripheral_uvm_agent",  // UVM instance name.
+               input uvm_component parent = null);  // Parent in the UVM hierarchy.
     super.new(name, parent);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  // Build the test hierarchy through the UVM factory.
+  function void build_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (get_is_active() == UVM_ACTIVE) begin
       driver    = peripheral_uvm_driver::type_id::create("driver", this);
@@ -57,8 +64,9 @@ class peripheral_uvm_agent extends uvm_agent;
     monitor = peripheral_uvm_monitor::type_id::create("monitor", this);
   endfunction
 
-  function void connect_phase(uvm_phase phase);
-    if (get_is_active() == UVM_ACTIVE)
-      driver.seq_item_port.connect(sequencer.seq_item_export);
+  // Connect the driver to the sequence item export.
+  function void connect_phase(
+    /* Current UVM phase. */ uvm_phase phase);
+    if (get_is_active() == UVM_ACTIVE) driver.seq_item_port.connect(sequencer.seq_item_export);
   endfunction
 endclass

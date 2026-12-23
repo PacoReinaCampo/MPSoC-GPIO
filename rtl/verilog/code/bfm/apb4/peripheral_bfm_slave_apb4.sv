@@ -40,28 +40,32 @@
 
 import peripheral_apb4_pkg::*;
 
+// Provide initial levels for the APB4 slave outputs.
 module peripheral_bfm_slave_apb4 #(
+  // Set the widths of the APB4 interface fields.
   parameter PADDR_SIZE = 32,
   parameter PDATA_SIZE = 32
 ) (
-  input  wire                      PRESETn,
-  input  wire                      PCLK,
-  input  wire                      PSEL,
-  input  wire                      PENABLE,
-  input  wire [PADDR_SIZE-1:0]     PADDR,
-  input  wire [2:0]                PPROT,
-  input  wire                      PWRITE,
-  input  wire [PDATA_SIZE/8-1:0]   PSTRB,
-  input  wire [PDATA_SIZE-1:0]     PWDATA,
-  output reg  [PDATA_SIZE-1:0]     PRDATA,
-  output reg                       PREADY,
-  output reg                       PSLVERR
+  // APB4 clock, reset and bus signals.
+  input  wire                    presetn,
+  input  wire                    pclk,
+  input  wire                    psel,
+  input  wire                    penable,
+  input  wire [  PADDR_SIZE-1:0] paddr,
+  input  wire [             2:0] pprot,
+  input  wire                    pwrite,
+  input  wire [PDATA_SIZE/8-1:0] pstrb,
+  input  wire [  PDATA_SIZE-1:0] pwdata,
+  output reg  [  PDATA_SIZE-1:0] prdata,
+  output reg                     pready,
+  output reg                     pslverr
 );
 
-  initial begin
-    PRDATA = '0;
-    PREADY = '0;
-    PSLVERR = '0;
+  // Initialize all driven outputs at time zero.
+  initial begin : p_initialize_bus
+    prdata  = '0;
+    pready  = '0;
+    pslverr = '0;
   end
 
 endmodule  // peripheral_bfm_slave_apb4

@@ -39,43 +39,51 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_ahb4_pkg.all;
 
-use work.peripheral_ahb4_pkg.all;
+-- Static AHB4 initiator for bus integration.
 
 entity peripheral_bfm_master_ahb4 is
   generic (
+    -- AHB4 interface dimensions in bits.
     HADDR_SIZE : integer := 32;
     HDATA_SIZE : integer := 32
   );
   port (
-    HRESETn    : in  std_logic;
-    HCLK       : in  std_logic;
-    HSEL       : out std_logic;
-    HADDR      : out std_logic_vector(HADDR_SIZE-1 downto 0);
-    HWDATA     : out std_logic_vector(HDATA_SIZE-1 downto 0);
-    HRDATA     : in  std_logic_vector(HDATA_SIZE-1 downto 0);
-    HWRITE     : out std_logic;
-    HSIZE      : out std_logic_vector(2 downto 0);
-    HBURST     : out std_logic_vector(2 downto 0);
-    HPROT      : out std_logic_vector(3 downto 0);
-    HTRANS     : out std_logic_vector(1 downto 0);
-    HMASTLOCK  : out std_logic;
-    HREADY     : in  std_logic;
-    HRESP      : in  std_logic
+    -- AHB4 clock, active-low reset and bus signals.
+    hresetn   : in    std_logic;
+    hclk      : in    std_logic;
+    hsel      : out   std_logic;
+    haddr     : out   std_logic_vector(HADDR_SIZE - 1 downto 0);
+    hwdata    : out   std_logic_vector(HDATA_SIZE - 1 downto 0);
+    hrdata    : in    std_logic_vector(HDATA_SIZE - 1 downto 0);
+    hwrite    : out   std_logic;
+    hsize     : out   std_logic_vector(2 downto 0);
+    hburst    : out   std_logic_vector(2 downto 0);
+    hprot     : out   std_logic_vector(3 downto 0);
+    htrans    : out   std_logic_vector(1 downto 0);
+    hmastlock : out   std_logic;
+    hready    : in    std_logic;
+    hresp     : in    std_logic
   );
-end peripheral_bfm_master_ahb4;
+end entity peripheral_bfm_master_ahb4;
+
+-- Tie the bus outputs to fixed levels without issuing transactions.
 
 architecture rtl of peripheral_bfm_master_ahb4 is
+
 begin
-  HSEL       <= '0';
-  HADDR      <= (others => '0');
-  HWDATA     <= (others => '0');
-  HWRITE     <= '0';
-  HSIZE      <= (others => '0');
-  HBURST     <= (others => '0');
-  HPROT      <= (others => '0');
-  HTRANS     <= (others => '0');
-  HMASTLOCK  <= '0';
-end rtl;
+
+  hsel      <= '0';
+  haddr     <= (others => '0');
+  hwdata    <= (others => '0');
+  hwrite    <= '0';
+  hsize     <= (others => '0');
+  hburst    <= (others => '0');
+  hprot     <= (others => '0');
+  htrans    <= (others => '0');
+  hmastlock <= '0';
+
+end architecture rtl;

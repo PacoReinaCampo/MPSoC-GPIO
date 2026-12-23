@@ -40,32 +40,36 @@
 
 import peripheral_apb4_pkg::*;
 
+// Provide initial levels for the APB4 master outputs.
 module peripheral_bfm_master_apb4 #(
+  // Set the widths of the APB4 interface fields.
   parameter PADDR_SIZE = 32,
   parameter PDATA_SIZE = 32
 ) (
-  input  wire                      PRESETn,
-  input  wire                      PCLK,
-  output reg                       PSEL,
-  output reg                       PENABLE,
-  output reg  [PADDR_SIZE-1:0]     PADDR,
-  output reg  [2:0]                PPROT,
-  output reg                       PWRITE,
-  output reg  [PDATA_SIZE/8-1:0]   PSTRB,
-  output reg  [PDATA_SIZE-1:0]     PWDATA,
-  input  wire [PDATA_SIZE-1:0]     PRDATA,
-  input  wire                      PREADY,
-  input  wire                      PSLVERR
+  // APB4 clock, reset and bus signals.
+  input  wire                    presetn,
+  input  wire                    pclk,
+  output reg                     psel,
+  output reg                     penable,
+  output reg  [  PADDR_SIZE-1:0] paddr,
+  output reg  [             2:0] pprot,
+  output reg                     pwrite,
+  output reg  [PDATA_SIZE/8-1:0] pstrb,
+  output reg  [  PDATA_SIZE-1:0] pwdata,
+  input  wire [  PDATA_SIZE-1:0] prdata,
+  input  wire                    pready,
+  input  wire                    pslverr
 );
 
-  initial begin
-    PSEL = '0;
-    PENABLE = '0;
-    PADDR = '0;
-    PPROT = '0;
-    PWRITE = '0;
-    PSTRB = '0;
-    PWDATA = '0;
+  // Initialize all driven outputs at time zero.
+  initial begin : p_initialize_bus
+    psel    = '0;
+    penable = '0;
+    paddr   = '0;
+    pprot   = '0;
+    pwrite  = '0;
+    pstrb   = '0;
+    pwdata  = '0;
   end
 
 endmodule  // peripheral_bfm_master_apb4

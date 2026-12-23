@@ -39,29 +39,37 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_bb_pkg.all;
 
-use work.peripheral_bb_pkg.all;
+-- Static BackBone target for bus integration.
 
 entity peripheral_bfm_slave_bb is
   generic (
+    -- BackBone interface dimensions in bits.
     BB_ADDR_WIDTH : integer := 14;
     BB_DATA_WIDTH : integer := 16;
-    BB_WE_WIDTH : integer := 2
+    BB_WE_WIDTH   : integer := 2
   );
   port (
-    mclk       : in  std_logic;
-    puc_rst    : in  std_logic;
-    per_addr   : in  std_logic_vector(BB_ADDR_WIDTH-1 downto 0);
-    per_din    : in  std_logic_vector(BB_DATA_WIDTH-1 downto 0);
-    per_en     : in  std_logic;
-    per_we     : in  std_logic_vector(BB_WE_WIDTH-1 downto 0);
-    per_dout   : out std_logic_vector(BB_DATA_WIDTH-1 downto 0)
+    -- BackBone clock, reset and peripheral signals.
+    mclk     : in    std_logic;
+    puc_rst  : in    std_logic;
+    per_addr : in    std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
+    per_din  : in    std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+    per_en   : in    std_logic;
+    per_we   : in    std_logic_vector(BB_WE_WIDTH - 1 downto 0);
+    per_dout : out   std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
   );
-end peripheral_bfm_slave_bb;
+end entity peripheral_bfm_slave_bb;
+
+-- Tie the bus outputs to fixed levels without issuing transactions.
 
 architecture rtl of peripheral_bfm_slave_bb is
+
 begin
-  per_dout   <= (others => '0');
-end rtl;
+
+  per_dout <= (others => '0');
+
+end architecture rtl;

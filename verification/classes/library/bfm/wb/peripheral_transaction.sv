@@ -38,14 +38,18 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Carry Wishbone address, data and transfer status between test components.
 class peripheral_transaction;
-  rand bit [31:0] addr;
-  rand bit [31:0] wdata;
-  rand bit [3:0] strb;
-  bit                 is_write;
-  bit      [31:0] rdata;
-  bit                 err;
+  rand bit [31:0] addr;  // Wishbone target address.
+  rand bit [31:0] wdata;  // Data sent on writes.
+  rand bit [ 3:0] strb;  // Byte enables for the write payload.
+  bit             is_write;  // Select write or read operation.
+  bit      [31:0] rdata;  // Data sampled on reads.
+  bit             err;  // Error status from the response.
 
-  constraint addr_c { addr[1:0] == 2'b00; addr inside {[32'h0000_0000:32'h0000_003C]}; }
-  constraint strb_c { strb != '0; }
+  constraint addr_c {
+    addr[1:0] == 2'b00;
+    addr inside {[32'h0000_0000 : 32'h0000_003C]};
+  }
+  constraint strb_c {strb != '0;}
 endclass

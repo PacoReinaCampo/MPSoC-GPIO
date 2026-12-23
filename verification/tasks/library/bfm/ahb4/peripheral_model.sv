@@ -40,9 +40,13 @@
 
 import peripheral_ahb4_pkg::*;
 
+// Share AHB-Lite timing and transfer signals between the testbench and the AHB-Lite slave model.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic hclk
 );
+
+  // AHB-Lite transfer signals.
   logic        hresetn;
   logic        hsel;
   logic [31:0] haddr;
@@ -58,6 +62,7 @@ interface peripheral_design_if (
   logic        hresp;
   logic [31:0] hrdata;
 
+  // Set idle bus values and hold reset across clock edges.
   task automatic reset_bus;
     hresetn   = 1'b0;
     hsel      = 1'b0;
@@ -75,7 +80,10 @@ interface peripheral_design_if (
     @(negedge hclk);
   endtask
 
-  task automatic write_transfer(input logic [31:0] address, input logic [31:0] data, input logic [2:0] size);
+  // Issue a write using the AHB-Lite transfer timing.
+  task automatic write_transfer(input logic [31:0] address,  // Bus address.
+                                input logic [31:0] data,  // Write data.
+                                input logic [2:0] size);  // Encoded transfer size.
     // Address phase
     @(negedge hclk);
     hsel   = 1'b1;
@@ -96,7 +104,9 @@ interface peripheral_design_if (
       $fatal(1, "AHB4 write at %h failed (hreadyout=%b hresp=%b)", address, hreadyout, hresp);
   endtask
 
-  task automatic read_transfer(input logic [31:0] address, input logic [31:0] expected);
+  // Check the AHB-Lite readback against the expected data.
+  task automatic read_transfer(input logic [31:0] address,  // Bus address.
+                               input logic [31:0] expected);  // Expected read data.
     // Address phase
     @(negedge hclk);
     hsel   = 1'b1;
@@ -116,7 +126,9 @@ interface peripheral_design_if (
       $fatal(1, "AHB4 read at %h returned %h (resp=%b), expected %h", address, hrdata, hresp, expected);
   endtask
 
-  task automatic check_error(input logic [31:0] address);
+  // Check the error response for an invalid address.
+  task automatic check_error(
+    /* Bus address. */ input logic [31:0] address);
     @(negedge hclk);
     hsel   = 1'b1;
     haddr  = address;
@@ -139,17 +151,22 @@ interface peripheral_design_if (
     @(posedge hclk);
   endtask
 
+  // Reset the AHB-Lite slave model and execute the directed transfer checks.
   task automatic run;
-    reset_bus();
+    // Complete reset before starting directed accesses.
+    begin : blk_bus_reset
+      reset_bus();  // Drive the idle bus values during reset.
+    end
+
     write_transfer(32'h0000_0004, 32'h1234_5678, HSIZE_WORD);
     write_transfer(32'h0000_0008, 32'h96a5_5a69, HSIZE_WORD);
-    read_transfer (32'h0000_0004, 32'h1234_5678);
-    read_transfer (32'h0000_0008, 32'h96a5_5a69);
+    read_transfer(32'h0000_0004, 32'h1234_5678);
+    read_transfer(32'h0000_0008, 32'h96a5_5a69);
     // Byte and halfword updates
     write_transfer(32'h0000_0005, 32'h0000_aa00, HSIZE_BYTE);
-    read_transfer (32'h0000_0004, 32'h1234_aa78);
+    read_transfer(32'h0000_0004, 32'h1234_aa78);
     write_transfer(32'h0000_000a, 32'hbeef_0000, HSIZE_HWORD);
-    read_transfer (32'h0000_0008, 32'hbeef_5a69);
+    read_transfer(32'h0000_0008, 32'hbeef_5a69);
     // Out-of-range error check
     check_error(32'h0000_0400);
   endtask

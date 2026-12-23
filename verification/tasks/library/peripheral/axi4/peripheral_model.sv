@@ -40,10 +40,16 @@
 
 import peripheral_axi4_pkg::*;
 
+// Share AXI4 timing and transfer signals between the testbench and the AXI4 GPIO.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic aclk
 );
-  logic        aresetn;
+
+  // Active-low reset shared by the five AXI4 channels.
+  logic aresetn;
+
+  // Write address and burst attributes.
   logic [ 3:0] awid;
   logic [31:0] awaddr;
   logic [ 7:0] awlen;
@@ -56,15 +62,21 @@ interface peripheral_design_if (
   logic [ 3:0] awregion;
   logic        awvalid;
   logic        awready;
+
+  // Write payload, byte enables and final beat marker.
   logic [31:0] wdata;
   logic [ 3:0] wstrb;
   logic        wlast;
   logic        wvalid;
   logic        wready;
-  logic [ 3:0] bid;
-  logic [ 1:0] bresp;
-  logic        bvalid;
-  logic        bready;
+
+  // Write response and completion handshake.
+  logic [3:0] bid;
+  logic [1:0] bresp;
+  logic       bvalid;
+  logic       bready;
+
+  // Read address and burst attributes.
   logic [ 3:0] arid;
   logic [31:0] araddr;
   logic [ 7:0] arlen;
@@ -77,17 +89,22 @@ interface peripheral_design_if (
   logic [ 3:0] arregion;
   logic        arvalid;
   logic        arready;
+
+  // Read data, status and final beat marker.
   logic [ 3:0] rid;
   logic [31:0] rdata;
   logic [ 1:0] rresp;
   logic        rlast;
   logic        rvalid;
   logic        rready;
+
+  // GPIO pin data, direction controls and interrupt status.
   logic        irq_o;
   logic [31:0] gpio_i;
   logic [31:0] gpio_o;
   logic [31:0] gpio_oe;
 
+  // Set idle bus values and hold reset across clock edges.
   task automatic reset_bus;
     aresetn  = 1'b0;
     awid     = 4'h0;
@@ -124,7 +141,11 @@ interface peripheral_design_if (
     @(negedge aclk);
   endtask
 
-  task automatic write_transfer(input logic [31:0] address, input logic [31:0] data, input logic [3:0] strb, input logic [1:0] exp_resp);
+  // Issue a write using the AXI4 transfer timing.
+  task automatic write_transfer(input logic [31:0] address,  // Bus address.
+                                input logic [31:0] data,  // Write data.
+                                input logic [3:0] strb,  // Enabled byte lanes.
+                                input logic [1:0] exp_resp);  // Expected response code.
     @(negedge aclk);
     awid    = 4'h1;
     awaddr  = address;
@@ -141,18 +162,20 @@ interface peripheral_design_if (
     @(posedge aclk);
     while (!wready) @(posedge aclk);
     @(negedge aclk);
-    wvalid  = 1'b0;
-    wlast   = 1'b0;
-    bready  = 1'b1;
+    wvalid = 1'b0;
+    wlast  = 1'b0;
+    bready = 1'b1;
     @(posedge aclk);
     while (!bvalid) @(posedge aclk);
-    if (bresp !== exp_resp)
-      $fatal(1, "AXI4 GPIO write at %h got bresp=%b, expected %b", address, bresp, exp_resp);
+    if (bresp !== exp_resp) $fatal(1, "AXI4 GPIO write at %h got bresp=%b, expected %b", address, bresp, exp_resp);
     @(negedge aclk);
-    bready  = 1'b0;
+    bready = 1'b0;
   endtask
 
-  task automatic read_transfer(input logic [31:0] address, input logic [31:0] expected, input logic [1:0] exp_resp);
+  // Check the AXI4 readback against the expected data.
+  task automatic read_transfer(input logic [31:0] address,  // Bus address.
+                               input logic [31:0] expected,  // Expected read data.
+                               input logic [1:0] exp_resp);  // Expected response code.
     @(negedge aclk);
     arid    = 4'h2;
     araddr  = address;
@@ -166,24 +189,37 @@ interface peripheral_design_if (
     @(posedge aclk);
     while (!rvalid) @(posedge aclk);
     if (rresp !== exp_resp || (exp_resp == AXI_RESPONSE_OKAY && rdata !== expected))
-      $fatal(1, "AXI4 GPIO read at %h returned %h (rresp=%b), expected %h (rresp=%b)", address, rdata, rresp, expected, exp_resp);
+      $fatal(
+        1,
+        "AXI4 GPIO read at %h returned %h (rresp=%b), expected %h (rresp=%b)",
+        address,
+        rdata,
+        rresp,
+        expected,
+        exp_resp
+      );
     @(negedge aclk);
-    rready  = 1'b0;
+    rready = 1'b0;
   endtask
 
+  // Reset the AXI4 GPIO and execute the directed transfer checks.
   task automatic run;
-    reset_bus();
+    // Complete reset before starting directed accesses.
+    begin : blk_bus_reset
+      reset_bus();  // Drive the idle bus values during reset.
+    end
+
     write_transfer(32'h0000_0000, 32'h0000_0000, 4'b1111, AXI_RESPONSE_OKAY);
     write_transfer(32'h0000_0004, 32'h0000_FFFF, 4'b1111, AXI_RESPONSE_OKAY);
     write_transfer(32'h0000_0008, 32'h1234_5678, 4'b1111, AXI_RESPONSE_OKAY);
-    read_transfer (32'h0000_0008, 32'h1234_5678, AXI_RESPONSE_OKAY);
+    read_transfer(32'h0000_0008, 32'h1234_5678, AXI_RESPONSE_OKAY);
     write_transfer(32'h0000_0008, 32'h00AA_00BB, 4'b0101, AXI_RESPONSE_OKAY);
-    read_transfer (32'h0000_0008, 32'h12AA_56BB, AXI_RESPONSE_OKAY);
+    read_transfer(32'h0000_0008, 32'h12AA_56BB, AXI_RESPONSE_OKAY);
     if (gpio_o !== 32'h12AA_56BB || gpio_oe !== 32'h0000_FFFF)
       $fatal(1, "AXI4 GPIO pin mismatch: gpio_o=%h gpio_oe=%h", gpio_o, gpio_oe);
     gpio_i = 32'hA5A5_5A5A;
     repeat (4) @(posedge aclk);
-    read_transfer (32'h0000_000C, 32'hA5A5_5A5A, AXI_RESPONSE_OKAY);
-    read_transfer (32'h0000_0400, 32'h0000_0000, AXI_RESPONSE_SLAVE_ERROR);
+    read_transfer(32'h0000_000C, 32'hA5A5_5A5A, AXI_RESPONSE_OKAY);
+    read_transfer(32'h0000_0400, 32'h0000_0000, AXI_RESPONSE_SLAVE_ERROR);
   endtask
 endinterface

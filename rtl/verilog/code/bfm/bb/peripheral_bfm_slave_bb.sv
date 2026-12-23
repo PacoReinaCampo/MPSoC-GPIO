@@ -40,21 +40,25 @@
 
 import peripheral_bb_pkg::*;
 
+// Provide initial levels for the Backbone slave outputs.
 module peripheral_bfm_slave_bb #(
+  // Set the widths of the Backbone interface fields.
   parameter BB_ADDR_WIDTH = 14,
   parameter BB_DATA_WIDTH = 16,
-  parameter BB_WE_WIDTH = 2
+  parameter BB_WE_WIDTH   = 2
 ) (
-  input  wire                      mclk,
-  input  wire                      puc_rst,
-  input  wire [BB_ADDR_WIDTH-1:0]  per_addr,
-  input  wire [BB_DATA_WIDTH-1:0]  per_din,
-  input  wire                      per_en,
-  input  wire [BB_WE_WIDTH-1:0]    per_we,
-  output reg  [BB_DATA_WIDTH-1:0]  per_dout
+  // Backbone clock, reset and bus signals.
+  input  wire                     mclk,
+  input  wire                     puc_rst,
+  input  wire [BB_ADDR_WIDTH-1:0] per_addr,
+  input  wire [BB_DATA_WIDTH-1:0] per_din,
+  input  wire                     per_en,
+  input  wire [  BB_WE_WIDTH-1:0] per_we,
+  output reg  [BB_DATA_WIDTH-1:0] per_dout
 );
 
-  initial begin
+  // Initialize all driven outputs at time zero.
+  initial begin : p_initialize_bus
     per_dout = '0;
   end
 

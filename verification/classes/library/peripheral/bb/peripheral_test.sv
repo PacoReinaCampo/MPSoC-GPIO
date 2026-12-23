@@ -38,18 +38,16 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Configure the Backbone GPIO test and start stimulus after reset.
 module peripheral_test (
+  // Shared bus for reset and transaction stimulus.
   peripheral_design_if vif
 );
+
+  // Handles used to configure and run the test.
   peripheral_environment environment;
 
-  initial begin
-    environment = new(vif);
-    apply_reset();
-    environment.agent.generator.count = 8;
-    environment.run();
-  end
-
+  // Initialize the bus inputs and release reset before the first transfer.
   task apply_reset();
     vif.puc_rst  = 1'b1;
     vif.per_addr = 14'h0;
@@ -63,7 +61,15 @@ module peripheral_test (
     vif.p5_din   = 8'h0;
     vif.p6_din   = 8'h0;
     repeat (3) @(negedge vif.mclk);
-    vif.puc_rst  = 1'b0;
+    vif.puc_rst = 1'b0;
     @(negedge vif.mclk);
   endtask
+
+  // Apply reset before starting the transaction environment.
+  initial begin : p_start_test
+    environment = new(vif);
+    apply_reset();
+    environment.agent.generator.count = 8;
+    environment.run();
+  end
 endmodule

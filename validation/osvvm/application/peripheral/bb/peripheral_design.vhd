@@ -39,101 +39,111 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_bb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_bb_pkg.all;
 
+-- Publish the BackBone GPIO controller component interface.
 package peripheral_osvvm_design_pkg is
 
   component peripheral_osvvm_design is
     port (
-    mclk       : in  std_logic;
-    puc_rst    : in  std_logic;
-    per_addr   : in  std_logic_vector(13 downto 0);
-    per_din    : in  std_logic_vector(15 downto 0);
-    per_en     : in  std_logic;
-    per_we     : in  std_logic_vector(1 downto 0);
-    per_dout   : out std_logic_vector(15 downto 0);
-    p1_din     : in  std_logic_vector(7 downto 0);
-    p2_din     : in  std_logic_vector(7 downto 0);
-    p3_din     : in  std_logic_vector(7 downto 0);
-    p4_din     : in  std_logic_vector(7 downto 0);
-    p5_din     : in  std_logic_vector(7 downto 0);
-    p6_din     : in  std_logic_vector(7 downto 0);
-    p1_dout    : out std_logic_vector(7 downto 0);
-    p1_dout_en : out std_logic_vector(7 downto 0);
-    p1_sel     : out std_logic_vector(7 downto 0);
-    p2_dout    : out std_logic_vector(7 downto 0);
-    p2_dout_en : out std_logic_vector(7 downto 0);
-    p2_sel     : out std_logic_vector(7 downto 0);
-    p3_dout    : out std_logic_vector(7 downto 0);
-    p3_dout_en : out std_logic_vector(7 downto 0);
-    p3_sel     : out std_logic_vector(7 downto 0);
-    p4_dout    : out std_logic_vector(7 downto 0);
-    p4_dout_en : out std_logic_vector(7 downto 0);
-    p4_sel     : out std_logic_vector(7 downto 0);
-    p5_dout    : out std_logic_vector(7 downto 0);
-    p5_dout_en : out std_logic_vector(7 downto 0);
-    p5_sel     : out std_logic_vector(7 downto 0);
-    p6_dout    : out std_logic_vector(7 downto 0);
-    p6_dout_en : out std_logic_vector(7 downto 0);
-    p6_sel     : out std_logic_vector(7 downto 0);
-    p1dir      : out std_logic_vector(7 downto 0);
-    p1ifg      : out std_logic_vector(7 downto 0);
-    irq_port1  : out std_logic;
-    irq_port2  : out std_logic
+      -- BackBone clock, reset and peripheral signals.
+      mclk       : in    std_logic;
+      puc_rst    : in    std_logic;
+      per_addr   : in    std_logic_vector(13 downto 0);
+      per_din    : in    std_logic_vector(15 downto 0);
+      per_en     : in    std_logic;
+      per_we     : in    std_logic_vector(1 downto 0);
+      per_dout   : out   std_logic_vector(15 downto 0);
+      p1_din     : in    std_logic_vector(7 downto 0);
+      p2_din     : in    std_logic_vector(7 downto 0);
+      p3_din     : in    std_logic_vector(7 downto 0);
+      p4_din     : in    std_logic_vector(7 downto 0);
+      p5_din     : in    std_logic_vector(7 downto 0);
+      p6_din     : in    std_logic_vector(7 downto 0);
+      p1_dout    : out   std_logic_vector(7 downto 0);
+      p1_dout_en : out   std_logic_vector(7 downto 0);
+      p1_sel     : out   std_logic_vector(7 downto 0);
+      p2_dout    : out   std_logic_vector(7 downto 0);
+      p2_dout_en : out   std_logic_vector(7 downto 0);
+      p2_sel     : out   std_logic_vector(7 downto 0);
+      p3_dout    : out   std_logic_vector(7 downto 0);
+      p3_dout_en : out   std_logic_vector(7 downto 0);
+      p3_sel     : out   std_logic_vector(7 downto 0);
+      p4_dout    : out   std_logic_vector(7 downto 0);
+      p4_dout_en : out   std_logic_vector(7 downto 0);
+      p4_sel     : out   std_logic_vector(7 downto 0);
+      p5_dout    : out   std_logic_vector(7 downto 0);
+      p5_dout_en : out   std_logic_vector(7 downto 0);
+      p5_sel     : out   std_logic_vector(7 downto 0);
+      p6_dout    : out   std_logic_vector(7 downto 0);
+      p6_dout_en : out   std_logic_vector(7 downto 0);
+      p6_sel     : out   std_logic_vector(7 downto 0);
+      p1dir      : out   std_logic_vector(7 downto 0);
+      p1ifg      : out   std_logic_vector(7 downto 0);
+      irq_port1  : out   std_logic;
+      irq_port2  : out   std_logic
     );
   end component peripheral_osvvm_design;
 
 end package peripheral_osvvm_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_bb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_bb_pkg.all;
+
+-- Expose the BackBone GPIO controller to the testbench.
 
 entity peripheral_osvvm_design is
   port (
-    mclk       : in  std_logic;
-    puc_rst    : in  std_logic;
-    per_addr   : in  std_logic_vector(13 downto 0);
-    per_din    : in  std_logic_vector(15 downto 0);
-    per_en     : in  std_logic;
-    per_we     : in  std_logic_vector(1 downto 0);
-    per_dout   : out std_logic_vector(15 downto 0);
-    p1_din     : in  std_logic_vector(7 downto 0);
-    p2_din     : in  std_logic_vector(7 downto 0);
-    p3_din     : in  std_logic_vector(7 downto 0);
-    p4_din     : in  std_logic_vector(7 downto 0);
-    p5_din     : in  std_logic_vector(7 downto 0);
-    p6_din     : in  std_logic_vector(7 downto 0);
-    p1_dout    : out std_logic_vector(7 downto 0);
-    p1_dout_en : out std_logic_vector(7 downto 0);
-    p1_sel     : out std_logic_vector(7 downto 0);
-    p2_dout    : out std_logic_vector(7 downto 0);
-    p2_dout_en : out std_logic_vector(7 downto 0);
-    p2_sel     : out std_logic_vector(7 downto 0);
-    p3_dout    : out std_logic_vector(7 downto 0);
-    p3_dout_en : out std_logic_vector(7 downto 0);
-    p3_sel     : out std_logic_vector(7 downto 0);
-    p4_dout    : out std_logic_vector(7 downto 0);
-    p4_dout_en : out std_logic_vector(7 downto 0);
-    p4_sel     : out std_logic_vector(7 downto 0);
-    p5_dout    : out std_logic_vector(7 downto 0);
-    p5_dout_en : out std_logic_vector(7 downto 0);
-    p5_sel     : out std_logic_vector(7 downto 0);
-    p6_dout    : out std_logic_vector(7 downto 0);
-    p6_dout_en : out std_logic_vector(7 downto 0);
-    p6_sel     : out std_logic_vector(7 downto 0);
-    p1dir      : out std_logic_vector(7 downto 0);
-    p1ifg      : out std_logic_vector(7 downto 0);
-    irq_port1  : out std_logic;
-    irq_port2  : out std_logic
+    -- BackBone clock, reset and peripheral signals.
+    mclk       : in    std_logic;
+    puc_rst    : in    std_logic;
+    per_addr   : in    std_logic_vector(13 downto 0);
+    per_din    : in    std_logic_vector(15 downto 0);
+    per_en     : in    std_logic;
+    per_we     : in    std_logic_vector(1 downto 0);
+    per_dout   : out   std_logic_vector(15 downto 0);
+    p1_din     : in    std_logic_vector(7 downto 0);
+    p2_din     : in    std_logic_vector(7 downto 0);
+    p3_din     : in    std_logic_vector(7 downto 0);
+    p4_din     : in    std_logic_vector(7 downto 0);
+    p5_din     : in    std_logic_vector(7 downto 0);
+    p6_din     : in    std_logic_vector(7 downto 0);
+    p1_dout    : out   std_logic_vector(7 downto 0);
+    p1_dout_en : out   std_logic_vector(7 downto 0);
+    p1_sel     : out   std_logic_vector(7 downto 0);
+    p2_dout    : out   std_logic_vector(7 downto 0);
+    p2_dout_en : out   std_logic_vector(7 downto 0);
+    p2_sel     : out   std_logic_vector(7 downto 0);
+    p3_dout    : out   std_logic_vector(7 downto 0);
+    p3_dout_en : out   std_logic_vector(7 downto 0);
+    p3_sel     : out   std_logic_vector(7 downto 0);
+    p4_dout    : out   std_logic_vector(7 downto 0);
+    p4_dout_en : out   std_logic_vector(7 downto 0);
+    p4_sel     : out   std_logic_vector(7 downto 0);
+    p5_dout    : out   std_logic_vector(7 downto 0);
+    p5_dout_en : out   std_logic_vector(7 downto 0);
+    p5_sel     : out   std_logic_vector(7 downto 0);
+    p6_dout    : out   std_logic_vector(7 downto 0);
+    p6_dout_en : out   std_logic_vector(7 downto 0);
+    p6_sel     : out   std_logic_vector(7 downto 0);
+    p1dir      : out   std_logic_vector(7 downto 0);
+    p1ifg      : out   std_logic_vector(7 downto 0);
+    irq_port1  : out   std_logic;
+    irq_port2  : out   std_logic
   );
 end entity peripheral_osvvm_design;
 
+-- Connect the GPIO core using the verification bus widths.
+
 architecture rtl of peripheral_osvvm_design is
+
 begin
+
+  -- Connect the design under test to the bus signals.
   u_dut : entity work.peripheral_gpio_bb
     port map (
       irq_port1  => irq_port1,
@@ -172,4 +182,5 @@ begin
       per_we     => per_we,
       puc_rst    => puc_rst
     );
+
 end architecture rtl;

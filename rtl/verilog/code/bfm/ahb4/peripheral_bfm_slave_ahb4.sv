@@ -40,30 +40,34 @@
 
 import peripheral_ahb4_pkg::*;
 
+// Provide initial levels for the AHB4 slave outputs.
 module peripheral_bfm_slave_ahb4 #(
+  // Set the widths of the AHB4 interface fields.
   parameter HADDR_SIZE = 32,
   parameter HDATA_SIZE = 32
 ) (
-  input  wire                      HRESETn,
-  input  wire                      HCLK,
-  input  wire                      HSEL,
-  input  wire [HADDR_SIZE-1:0]     HADDR,
-  input  wire [HDATA_SIZE-1:0]     HWDATA,
-  output reg  [HDATA_SIZE-1:0]     HRDATA,
-  input  wire                      HWRITE,
-  input  wire [2:0]                HSIZE,
-  input  wire [2:0]                HBURST,
-  input  wire [3:0]                HPROT,
-  input  wire [1:0]                HTRANS,
-  input  wire                      HMASTLOCK,
-  output reg                       HREADY,
-  output reg                       HRESP
+  // AHB4 clock, reset and bus signals.
+  input  wire                  hresetn,
+  input  wire                  hclk,
+  input  wire                  hsel,
+  input  wire [HADDR_SIZE-1:0] haddr,
+  input  wire [HDATA_SIZE-1:0] hwdata,
+  output reg  [HDATA_SIZE-1:0] hrdata,
+  input  wire                  hwrite,
+  input  wire [           2:0] hsize,
+  input  wire [           2:0] hburst,
+  input  wire [           3:0] hprot,
+  input  wire [           1:0] htrans,
+  input  wire                  hmastlock,
+  output reg                   hready,
+  output reg                   hresp
 );
 
-  initial begin
-    HRDATA = '0;
-    HREADY = '0;
-    HRESP = '0;
+  // Initialize all driven outputs at time zero.
+  initial begin : p_initialize_bus
+    hrdata = '0;
+    hready = '0;
+    hresp  = '0;
   end
 
 endmodule  // peripheral_bfm_slave_ahb4

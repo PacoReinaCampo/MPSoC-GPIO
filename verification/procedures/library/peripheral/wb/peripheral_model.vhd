@@ -39,86 +39,108 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_wb_pkg.all;
 
+-- Publish the Wishbone GPIO controller reference interface.
 package peripheral_types_model_pkg is
 
   component peripheral_types_model is
     port (
-    wb_clk_i    : in  std_logic;
-    wb_rst_i    : in  std_logic;
-    wb_cyc_i    : in  std_logic;
-    wb_adr_i    : in  std_logic_vector(7 downto 0);
-    wb_dat_i    : in  std_logic_vector(31 downto 0);
-    wb_sel_i    : in  std_logic_vector(3 downto 0);
-    wb_we_i     : in  std_logic;
-    wb_stb_i    : in  std_logic;
-    wb_dat_o    : out std_logic_vector(31 downto 0);
-    wb_ack_o    : out std_logic;
-    wb_err_o    : out std_logic;
-    wb_inta_o   : out std_logic;
-    aux_i       : in  std_logic_vector(31 downto 0);
-    ext_pad_i   : in  std_logic_vector(31 downto 0);
-    ext_pad_o   : out std_logic_vector(31 downto 0);
-    ext_padoe_o : out std_logic_vector(31 downto 0)
+      -- Wishbone clock, reset and bus signals.
+      wb_clk_i    : in    std_logic;
+      wb_rst_i    : in    std_logic;
+      wb_cyc_i    : in    std_logic;
+      wb_adr_i    : in    std_logic_vector(7 downto 0);
+      wb_dat_i    : in    std_logic_vector(31 downto 0);
+      wb_sel_i    : in    std_logic_vector(3 downto 0);
+      wb_we_i     : in    std_logic;
+      wb_stb_i    : in    std_logic;
+      wb_dat_o    : out   std_logic_vector(31 downto 0);
+      wb_ack_o    : out   std_logic;
+      wb_err_o    : out   std_logic;
+      wb_inta_o   : out   std_logic;
+      aux_i       : in    std_logic_vector(31 downto 0);
+      ext_pad_i   : in    std_logic_vector(31 downto 0);
+      ext_pad_o   : out   std_logic_vector(31 downto 0);
+      ext_padoe_o : out   std_logic_vector(31 downto 0)
     );
   end component peripheral_types_model;
 
-  procedure check_gpio_word(
-    constant label_s : in string;
-    constant dut_val : in std_logic_vector(31 downto 0);
-    constant ref_val : in std_logic_vector(31 downto 0);
-    constant exp_val : in std_logic_vector(31 downto 0)
+  -- Compare the Wishbone results against the expected values.
+
+  procedure check_gpio_word (
+    -- Diagnostic context and values to compare.
+    constant LABEL_S : in string;
+    constant DUT_VAL : in std_logic_vector(31 downto 0);
+    constant REF_VAL : in std_logic_vector(31 downto 0);
+    constant EXP_VAL : in std_logic_vector(31 downto 0)
   );
 
 end package peripheral_types_model_pkg;
 
+-- Implement the shared Wishbone verification helpers.
+
 package body peripheral_types_model_pkg is
-  procedure check_gpio_word(
-    constant label_s : in string;
-    constant dut_val : in std_logic_vector(31 downto 0);
-    constant ref_val : in std_logic_vector(31 downto 0);
-    constant exp_val : in std_logic_vector(31 downto 0)
+
+  -- Compare the Wishbone results against the expected values.
+
+  procedure check_gpio_word (
+    -- Diagnostic context and values to compare.
+    constant LABEL_S : in string;
+    constant DUT_VAL : in std_logic_vector(31 downto 0);
+    constant REF_VAL : in std_logic_vector(31 downto 0);
+    constant EXP_VAL : in std_logic_vector(31 downto 0)
   ) is
   begin
-    assert dut_val = exp_val and ref_val = exp_val
-      report "WB GPIO mismatch in " & label_s &
-             " dut=" & to_hstring(dut_val) & " exp=" & to_hstring(exp_val)
+
+    -- Check the Wishbone VAL result against the expected response.
+    a_dut_val : assert DUT_VAL = EXP_VAL and REF_VAL = EXP_VAL
+      report "WB GPIO mismatch in " & LABEL_S &
+             " dut=" & to_hstring(DUT_VAL) & " exp=" & to_hstring(EXP_VAL)
       severity failure;
-  end procedure;
+
+  end procedure check_gpio_word;
+
 end package body peripheral_types_model_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_wb_pkg.all;
+
+-- Provide reference outputs for the Wishbone GPIO controller checks.
 
 entity peripheral_types_model is
   port (
-    wb_clk_i    : in  std_logic;
-    wb_rst_i    : in  std_logic;
-    wb_cyc_i    : in  std_logic;
-    wb_adr_i    : in  std_logic_vector(7 downto 0);
-    wb_dat_i    : in  std_logic_vector(31 downto 0);
-    wb_sel_i    : in  std_logic_vector(3 downto 0);
-    wb_we_i     : in  std_logic;
-    wb_stb_i    : in  std_logic;
-    wb_dat_o    : out std_logic_vector(31 downto 0);
-    wb_ack_o    : out std_logic;
-    wb_err_o    : out std_logic;
-    wb_inta_o   : out std_logic;
-    aux_i       : in  std_logic_vector(31 downto 0);
-    ext_pad_i   : in  std_logic_vector(31 downto 0);
-    ext_pad_o   : out std_logic_vector(31 downto 0);
-    ext_padoe_o : out std_logic_vector(31 downto 0)
+    -- Wishbone clock, reset and bus signals.
+    wb_clk_i    : in    std_logic;
+    wb_rst_i    : in    std_logic;
+    wb_cyc_i    : in    std_logic;
+    wb_adr_i    : in    std_logic_vector(7 downto 0);
+    wb_dat_i    : in    std_logic_vector(31 downto 0);
+    wb_sel_i    : in    std_logic_vector(3 downto 0);
+    wb_we_i     : in    std_logic;
+    wb_stb_i    : in    std_logic;
+    wb_dat_o    : out   std_logic_vector(31 downto 0);
+    wb_ack_o    : out   std_logic;
+    wb_err_o    : out   std_logic;
+    wb_inta_o   : out   std_logic;
+    aux_i       : in    std_logic_vector(31 downto 0);
+    ext_pad_i   : in    std_logic_vector(31 downto 0);
+    ext_pad_o   : out   std_logic_vector(31 downto 0);
+    ext_padoe_o : out   std_logic_vector(31 downto 0)
   );
 end entity peripheral_types_model;
 
+-- Reuse the GPIO core as the reference with matching bus widths.
+
 architecture rtl of peripheral_types_model is
-  -- Reference behavioural model mirroring peripheral_gpio_wb
+
 begin
+
+  -- Use a second GPIO core to generate the reference response.
   u_ref : entity work.peripheral_gpio_wb
     generic map (
       WB_DATA_WIDTH         => 32,
@@ -146,4 +168,5 @@ begin
       ext_pad_o   => ext_pad_o,
       ext_padoe_o => ext_padoe_o
     );
+
 end architecture rtl;

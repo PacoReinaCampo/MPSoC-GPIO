@@ -40,9 +40,13 @@
 
 import peripheral_apb4_pkg::*;
 
+// Share APB4 timing and transfer signals between the testbench and the APB4 GPIO.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic pclk
 );
+
+  // APB4 transfer signals.
   logic                    presetn;
   logic                    psel;
   logic                    penable;
@@ -53,11 +57,14 @@ interface peripheral_design_if (
   logic [PDATA_SIZE  -1:0] prdata;
   logic                    pready;
   logic                    pslverr;
+
+  // GPIO pin data, direction controls and interrupt status.
   logic                    irq_o;
   logic [PDATA_SIZE  -1:0] gpio_i;
   logic [PDATA_SIZE  -1:0] gpio_o;
   logic [PDATA_SIZE  -1:0] gpio_oe;
 
+  // Set idle bus values and hold reset across clock edges.
   task automatic reset_bus;
     presetn = 1'b0;
     psel    = 1'b0;
@@ -72,7 +79,10 @@ interface peripheral_design_if (
     @(negedge pclk);
   endtask
 
-  task automatic write_transfer(input logic [PADDR_SIZE-1:0] address, input logic [PDATA_SIZE-1:0] data, input logic [PSTRB_SIZE-1:0] strb);
+  // Issue a write using the APB4 transfer timing.
+  task automatic write_transfer(input logic [PADDR_SIZE-1:0] address,  // Bus address.
+                                input logic [PDATA_SIZE-1:0] data,  // Write data.
+                                input logic [PSTRB_SIZE-1:0] strb);  // Enabled byte lanes.
     @(negedge pclk);
     psel    = 1'b1;
     penable = 1'b0;
@@ -92,7 +102,9 @@ interface peripheral_design_if (
     pwrite  = 1'b0;
   endtask
 
-  task automatic read_transfer(input logic [PADDR_SIZE-1:0] address, input logic [PDATA_SIZE-1:0] expected);
+  // Check the APB4 readback against the expected data.
+  task automatic read_transfer(input logic [PADDR_SIZE-1:0] address,  // Bus address.
+                               input logic [PDATA_SIZE-1:0] expected);  // Expected read data.
     @(negedge pclk);
     psel    = 1'b1;
     penable = 1'b0;
@@ -110,24 +122,29 @@ interface peripheral_design_if (
     penable = 1'b0;
   endtask
 
+  // Reset the APB4 GPIO and execute the directed transfer checks.
   task automatic run;
-    reset_bus();
+    // Complete reset before starting directed accesses.
+    begin : blk_bus_reset
+      reset_bus();  // Drive the idle bus values during reset.
+    end
+
     write_transfer(32'h0000_0000, 32'h0000_0000, 4'b1111);
     write_transfer(32'h0000_0001, 32'h0000_FFFF, 4'b1111);
     write_transfer(32'h0000_0002, 32'h1234_5678, 4'b1111);
-    read_transfer (32'h0000_0001, 32'h0000_FFFF);
-    read_transfer (32'h0000_0002, 32'h1234_5678);
+    read_transfer(32'h0000_0001, 32'h0000_FFFF);
+    read_transfer(32'h0000_0002, 32'h1234_5678);
     // Partial byte-strobe update
     write_transfer(32'h0000_0002, 32'h00AA_00BB, 4'b0101);
-    read_transfer (32'h0000_0002, 32'h12AA_56BB);
+    read_transfer(32'h0000_0002, 32'h12AA_56BB);
     // External GPIO pins check
     if (gpio_o !== 32'h12AA_56BB || gpio_oe !== 32'h0000_FFFF)
       $fatal(1, "APB4 GPIO pin mismatch: gpio_o=%h gpio_oe=%h", gpio_o, gpio_oe);
     // Synchronized input readback
     gpio_i = 32'hA5A5_5A5A;
     repeat (4) @(posedge pclk);
-    read_transfer (32'h0000_0003, 32'hA5A5_5A5A);
+    read_transfer(32'h0000_0003, 32'hA5A5_5A5A);
     // Out-of-range read returns 0
-    read_transfer (32'h0000_000F, 32'h0000_0000);
+    read_transfer(32'h0000_000F, 32'h0000_0000);
   endtask
 endinterface

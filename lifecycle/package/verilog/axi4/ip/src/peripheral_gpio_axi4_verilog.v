@@ -38,17 +38,19 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the packaged AXI4 interface and GPIO pins to the peripheral core.
 module peripheral_gpio_axi4_verilog (
-  input  wire        s_axi_aclk,
-  input  wire        s_axi_aresetn,
+  // AXI4 clock, reset and bus signals.
+  input wire s_axi_aclk,
+  input wire s_axi_aresetn,
 
   // External GPIO Interface
   input  wire [31:0] gpio_i,
   output wire [31:0] gpio_o,
   output wire [31:0] gpio_oe,
 
-  // Interrupt
-  output wire        irq,
+  // Interrupt from the enabled status bits.
+  output wire irq,
 
   // AXI4 Write Address Channel (AW)
   input  wire [ 3:0] s_axi_awid,
@@ -72,10 +74,10 @@ module peripheral_gpio_axi4_verilog (
   output wire        s_axi_wready,
 
   // AXI4 Write Response Channel (B)
-  output wire [ 3:0] s_axi_bid,
-  output wire [ 1:0] s_axi_bresp,
-  output wire        s_axi_bvalid,
-  input  wire        s_axi_bready,
+  output wire [3:0] s_axi_bid,
+  output wire [1:0] s_axi_bresp,
+  output wire       s_axi_bvalid,
+  input  wire       s_axi_bready,
 
   // AXI4 Read Address Channel (AR)
   input  wire [ 3:0] s_axi_arid,
@@ -101,7 +103,7 @@ module peripheral_gpio_axi4_verilog (
 );
 
   // The AXI interconnect selects a 4 KB page. The GPIO decodes local byte offsets.
-  peripheral_gpio_axi4 peripheral_gpio_axi4_i (
+  peripheral_gpio_axi4 u_peripheral (
     .aclk    (s_axi_aclk),
     .aresetn (s_axi_aresetn),
     .gpio_i  (gpio_i),

@@ -39,55 +39,61 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
+  use ieee.std_logic_1164.all;
+
+-- Adapt the packaged APB4 ports to the GPIO core.
 
 entity peripheral_gpio_apb4_vhdl is
   port (
     -- Common and peripheral signals
-    PRESETn                   : in  std_logic;
-    PCLK                      : in  std_logic;
-    irq_o                     : out std_logic;
-    gpio_i                    : in  std_logic_vector(31 downto 0);
-    gpio_o                    : out std_logic_vector(31 downto 0);
-    gpio_oe                   : out std_logic_vector(31 downto 0);
+    presetn : in    std_logic;
+    pclk    : in    std_logic;
+    irq_o   : out   std_logic;
+    gpio_i  : in    std_logic_vector(31 downto 0);
+    gpio_o  : out   std_logic_vector(31 downto 0);
+    gpio_oe : out   std_logic_vector(31 downto 0);
 
     -- APB4 slave interface
-    s_apb4_paddr              : in  std_logic_vector(31 downto 0);
-    s_apb4_psel               : in  std_logic;
-    s_apb4_penable            : in  std_logic;
-    s_apb4_pwrite             : in  std_logic;
-    s_apb4_pstrb              : in  std_logic_vector(3 downto 0);
-    s_apb4_pwdata             : in  std_logic_vector(31 downto 0);
-    s_apb4_prdata             : out std_logic_vector(31 downto 0);
-    s_apb4_pready             : out std_logic;
-    s_apb4_pslverr            : out std_logic
+    s_apb4_paddr   : in    std_logic_vector(31 downto 0);
+    s_apb4_psel    : in    std_logic;
+    s_apb4_penable : in    std_logic;
+    s_apb4_pwrite  : in    std_logic;
+    s_apb4_pstrb   : in    std_logic_vector(3 downto 0);
+    s_apb4_pwdata  : in    std_logic_vector(31 downto 0);
+    s_apb4_prdata  : out   std_logic_vector(31 downto 0);
+    s_apb4_pready  : out   std_logic;
+    s_apb4_pslverr : out   std_logic
   );
 end entity peripheral_gpio_apb4_vhdl;
 
+-- Connect the fixed IP interface to the parameterized register bank.
+
 architecture rtl of peripheral_gpio_apb4_vhdl is
+
 begin
 
+  -- Map the packaged bus and pad connections to the GPIO core.
   u_peripheral : entity work.peripheral_gpio_apb4
     generic map (
       PADDR_SIZE => 32,
       PDATA_SIZE => 32
     )
     port map (
-      PADDR                     => s_apb4_paddr,
-      PRESETn                   => PRESETn,
-      PCLK                      => PCLK,
-      PSEL                      => s_apb4_psel,
-      PENABLE                   => s_apb4_penable,
-      PWRITE                    => s_apb4_pwrite,
-      PSTRB                     => s_apb4_pstrb,
-      PWDATA                    => s_apb4_pwdata,
-      PRDATA                    => s_apb4_prdata,
-      PREADY                    => s_apb4_pready,
-      PSLVERR                   => s_apb4_pslverr,
-      irq_o                     => irq_o,
-      gpio_i                    => gpio_i,
-      gpio_o                    => gpio_o,
-      gpio_oe                   => gpio_oe
+      paddr   => s_apb4_paddr,
+      presetn => presetn,
+      pclk    => pclk,
+      psel    => s_apb4_psel,
+      penable => s_apb4_penable,
+      pwrite  => s_apb4_pwrite,
+      pstrb   => s_apb4_pstrb,
+      pwdata  => s_apb4_pwdata,
+      prdata  => s_apb4_prdata,
+      pready  => s_apb4_pready,
+      pslverr => s_apb4_pslverr,
+      irq_o   => irq_o,
+      gpio_i  => gpio_i,
+      gpio_o  => gpio_o,
+      gpio_oe => gpio_oe
     );
 
 end architecture rtl;

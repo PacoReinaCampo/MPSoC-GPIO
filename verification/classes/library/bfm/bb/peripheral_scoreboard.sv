@@ -38,27 +38,36 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Check Backbone slave model responses against the state predicted from monitored writes.
 class peripheral_scoreboard;
+
+  // Reference data, comparison counters and monitor connection.
   int compare_cnt;
   int errors;
-  logic [15:0] golden [0:3];
+  logic [15:0] golden[0:3];
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard);
+  // Initialize the reference model and connect the observation mailbox.
+  function new(
+    /* Transactions for checking. */ mailbox#(peripheral_transaction) monitor_to_scoreboard);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    compare_cnt = 0;
-    errors      = 0;
+    compare_cnt                = 0;
+    errors                     = 0;
     for (int i = 0; i < 4; i++) golden[i] = '0;
   endfunction
 
+  // Consume monitor observations in order and track comparison errors.
   task run();
+    // Observed transaction and comparison state.
     peripheral_transaction tr;
     forever begin
       monitor_to_scoreboard.get(tr);
+      // Keep comparison data local to the current transaction.
       begin
-        string msg;
-        bit selected;
-        logic [1:0] idx;
+        // Observed transaction and comparison state.
+        string       msg;
+        bit          selected;
+        logic  [1:0] idx;
         selected = (tr.addr[BB_ADDR_WIDTH-1:2] == BB_BASE_ADDR[14:3]);
         idx      = tr.addr[1:0];
         if (tr.is_write) begin
@@ -68,10 +77,11 @@ class peripheral_scoreboard;
             $fatal(1, "%s", msg);
           end
           if (selected) begin
-            if (tr.strb[0]) golden[idx][ 7:0] = tr.wdata[ 7:0];
+            if (tr.strb[0]) golden[idx][7:0] = tr.wdata[7:0];
             if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
           end
         end else begin
+          // Predicted data for the current read.
           logic [15:0] exp_val;
           exp_val = selected ? golden[idx] : 16'h0000;
           if (tr.rdata !== exp_val) begin

@@ -40,51 +40,61 @@
 
 import peripheral_ahb4_pkg::*;
 
+// Provide a memory target for AHB-Lite transaction tests.
 module peripheral_design #(
+  // Bus widths in bits and memory depth in words.
   parameter HADDR_WIDTH = 32,
   parameter HDATA_WIDTH = 32,
   parameter MEM_DEPTH   = 64
 ) (
-  input  logic                   hclk,
-  input  logic                   hresetn,
+  // Clock and reset for bus transfers.
+  input logic hclk,
+  input logic hresetn,
 
-  input  logic                   hsel,
-  input  logic [HADDR_WIDTH-1:0] haddr,
-  input  logic [            1:0] htrans,
-  input  logic                   hwrite,
-  input  logic [            2:0] hsize,
-  input  logic [            2:0] hburst,
-  input  logic [            3:0] hprot,
-  input  logic                   hmastlock,
-  input  logic [HDATA_WIDTH-1:0] hwdata,
-  input  logic                   hready,
+  // AHB-Lite address, control and write data.
+  input logic                   hsel,
+  input logic [HADDR_WIDTH-1:0] haddr,
+  input logic [            1:0] htrans,
+  input logic                   hwrite,
+  input logic [            2:0] hsize,
+  input logic [            2:0] hburst,
+  input logic [            3:0] hprot,
+  input logic                   hmastlock,
+  input logic [HDATA_WIDTH-1:0] hwdata,
+  input logic                   hready,
 
+  // AHB-Lite status and read response.
   output logic                   hreadyout,
   output logic                   hresp,
   output logic [HDATA_WIDTH-1:0] hrdata
 );
 
-  logic [HDATA_WIDTH-1:0] memory [0:MEM_DEPTH-1];
+  // Data words indexed by the bus word address.
+  logic [HDATA_WIDTH-1:0] memory[0:MEM_DEPTH-1];
 
+  // Address phase information retained for the data phase.
   logic                   active_q;
   logic                   write_q;
   logic [HADDR_WIDTH-1:0] addr_q;
   logic [            2:0] size_q;
   logic                   err_phase_q;
 
-  wire                    addr_req;
-  wire                    addr_oob;
-  wire  [            5:0] word_idx_in;
-  wire  [            5:0] word_idx_q;
+  // Address acceptance, range check and word indices for successive phases.
+  wire       addr_req;
+  wire       addr_oob;
+  wire [5:0] word_idx_in;
+  wire [5:0] word_idx_q;
+
+  // Loop index for clearing memory on reset.
+  integer i;
 
   assign addr_req    = hsel && hready && (htrans == HTRANS_NONSEQ || htrans == HTRANS_SEQ);
   assign addr_oob    = (haddr[HADDR_WIDTH-1:8] != '0);
   assign word_idx_in = haddr[7:2];
   assign word_idx_q  = addr_q[7:2];
 
-  integer i;
-
-  always @(posedge hclk or negedge hresetn) begin
+  // Sample addresses on ready cycles and complete writes in the following data phase.
+  always @(posedge hclk or negedge hresetn) begin : p_transfer_pipeline
     if (!hresetn) begin
       for (i = 0; i < MEM_DEPTH; i = i + 1) begin
         memory[i] <= '0;
@@ -110,8 +120,8 @@ module peripheral_design #(
           case (size_q)
             HSIZE_BYTE: begin
               case (addr_q[1:0])
-                2'b00: memory[word_idx_q][ 7: 0] <= hwdata[ 7: 0];
-                2'b01: memory[word_idx_q][15: 8] <= hwdata[15: 8];
+                2'b00: memory[word_idx_q][7:0] <= hwdata[7:0];
+                2'b01: memory[word_idx_q][15:8] <= hwdata[15:8];
                 2'b10: memory[word_idx_q][23:16] <= hwdata[23:16];
                 2'b11: memory[word_idx_q][31:24] <= hwdata[31:24];
               endcase
@@ -120,7 +130,7 @@ module peripheral_design #(
               if (addr_q[1]) begin
                 memory[word_idx_q][31:16] <= hwdata[31:16];
               end else begin
-                memory[word_idx_q][15: 0] <= hwdata[15: 0];
+                memory[word_idx_q][15:0] <= hwdata[15:0];
               end
             end
             default: begin

@@ -40,84 +40,88 @@
 
 import peripheral_axi4_pkg::*;
 
+// Provide initial levels for the AXI4 master outputs.
 module peripheral_bfm_master_axi4 #(
-  parameter ID_WIDTH = 4,
+  // Set the widths of the AXI4 interface fields.
+  parameter ID_WIDTH   = 4,
   parameter ADDR_WIDTH = 32,
   parameter DATA_WIDTH = 32,
   parameter STRB_WIDTH = 4
 ) (
-  input  wire                      aclk,
-  input  wire                      aresetn,
-  output reg  [ID_WIDTH-1:0]       awid,
-  output reg  [ADDR_WIDTH-1:0]     awaddr,
-  output reg  [7:0]                awlen,
-  output reg  [2:0]                awsize,
-  output reg  [1:0]                awburst,
-  output reg                       awlock,
-  output reg  [3:0]                awcache,
-  output reg  [2:0]                awprot,
-  output reg  [3:0]                awqos,
-  output reg  [3:0]                awregion,
-  output reg                       awvalid,
-  input  wire                      awready,
-  output reg  [DATA_WIDTH-1:0]     wdata,
-  output reg  [STRB_WIDTH-1:0]     wstrb,
-  output reg                       wlast,
-  output reg                       wvalid,
-  input  wire                      wready,
-  input  wire [ID_WIDTH-1:0]       bid,
-  input  wire [1:0]                bresp,
-  input  wire                      bvalid,
-  output reg                       bready,
-  output reg  [ID_WIDTH-1:0]       arid,
-  output reg  [ADDR_WIDTH-1:0]     araddr,
-  output reg  [7:0]                arlen,
-  output reg  [2:0]                arsize,
-  output reg  [1:0]                arburst,
-  output reg                       arlock,
-  output reg  [3:0]                arcache,
-  output reg  [2:0]                arprot,
-  output reg  [3:0]                arqos,
-  output reg  [3:0]                arregion,
-  output reg                       arvalid,
-  input  wire                      arready,
-  input  wire [ID_WIDTH-1:0]       rid,
-  input  wire [DATA_WIDTH-1:0]     rdata,
-  input  wire [1:0]                rresp,
-  input  wire                      rlast,
-  input  wire                      rvalid,
-  output reg                       rready
+  // AXI4 clock, reset and bus signals.
+  input  wire                  aclk,
+  input  wire                  aresetn,
+  output reg  [  ID_WIDTH-1:0] awid,
+  output reg  [ADDR_WIDTH-1:0] awaddr,
+  output reg  [           7:0] awlen,
+  output reg  [           2:0] awsize,
+  output reg  [           1:0] awburst,
+  output reg                   awlock,
+  output reg  [           3:0] awcache,
+  output reg  [           2:0] awprot,
+  output reg  [           3:0] awqos,
+  output reg  [           3:0] awregion,
+  output reg                   awvalid,
+  input  wire                  awready,
+  output reg  [DATA_WIDTH-1:0] wdata,
+  output reg  [STRB_WIDTH-1:0] wstrb,
+  output reg                   wlast,
+  output reg                   wvalid,
+  input  wire                  wready,
+  input  wire [  ID_WIDTH-1:0] bid,
+  input  wire [           1:0] bresp,
+  input  wire                  bvalid,
+  output reg                   bready,
+  output reg  [  ID_WIDTH-1:0] arid,
+  output reg  [ADDR_WIDTH-1:0] araddr,
+  output reg  [           7:0] arlen,
+  output reg  [           2:0] arsize,
+  output reg  [           1:0] arburst,
+  output reg                   arlock,
+  output reg  [           3:0] arcache,
+  output reg  [           2:0] arprot,
+  output reg  [           3:0] arqos,
+  output reg  [           3:0] arregion,
+  output reg                   arvalid,
+  input  wire                  arready,
+  input  wire [  ID_WIDTH-1:0] rid,
+  input  wire [DATA_WIDTH-1:0] rdata,
+  input  wire [           1:0] rresp,
+  input  wire                  rlast,
+  input  wire                  rvalid,
+  output reg                   rready
 );
 
-  initial begin
-    awid = '0;
-    awaddr = '0;
-    awlen = '0;
-    awsize = '0;
-    awburst = '0;
-    awlock = '0;
-    awcache = '0;
-    awprot = '0;
-    awqos = '0;
+  // Initialize all driven outputs at time zero.
+  initial begin : p_initialize_bus
+    awid     = '0;
+    awaddr   = '0;
+    awlen    = '0;
+    awsize   = '0;
+    awburst  = '0;
+    awlock   = '0;
+    awcache  = '0;
+    awprot   = '0;
+    awqos    = '0;
     awregion = '0;
-    awvalid = '0;
-    wdata = '0;
-    wstrb = '0;
-    wlast = '0;
-    wvalid = '0;
-    bready = '0;
-    arid = '0;
-    araddr = '0;
-    arlen = '0;
-    arsize = '0;
-    arburst = '0;
-    arlock = '0;
-    arcache = '0;
-    arprot = '0;
-    arqos = '0;
+    awvalid  = '0;
+    wdata    = '0;
+    wstrb    = '0;
+    wlast    = '0;
+    wvalid   = '0;
+    bready   = '0;
+    arid     = '0;
+    araddr   = '0;
+    arlen    = '0;
+    arsize   = '0;
+    arburst  = '0;
+    arlock   = '0;
+    arcache  = '0;
+    arprot   = '0;
+    arqos    = '0;
     arregion = '0;
-    arvalid = '0;
-    rready = '0;
+    arvalid  = '0;
+    rready   = '0;
   end
 
 endmodule  // peripheral_bfm_master_axi4

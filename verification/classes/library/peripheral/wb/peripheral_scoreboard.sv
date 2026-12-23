@@ -38,31 +38,41 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Check Wishbone GPIO responses against the state predicted from monitored writes.
 class peripheral_scoreboard;
+
+  // Reference data, comparison counters and monitor connection.
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
-  logic [31:0] golden [0:7];
+  logic [31:0] golden[0:7];
   int compare_cnt;
   int errors;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard);
+  // Initialize the reference model and connect the observation mailbox.
+  function new(
+    /* Transactions for checking. */ mailbox#(peripheral_transaction) monitor_to_scoreboard);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    this.compare_cnt = 0;
-    this.errors      = 0;
+    this.compare_cnt           = 0;
+    this.errors                = 0;
     for (int i = 0; i < 8; i++) golden[i] = '0;
   endfunction
 
+  // Consume monitor observations in order and track comparison errors.
   task run();
+    // Observed transaction and comparison state.
     peripheral_transaction tr;
-    string msg;
+    string                 msg;
     forever begin
       monitor_to_scoreboard.get(tr);
+      // Keep comparison data local to the current transaction.
       begin
-        bit exp_err;
+        // Observed transaction and comparison state.
+        bit         exp_err;
         logic [2:0] idx;
         exp_err = (tr.strb != 4'b1111);
-        idx = tr.addr[4:2];
+        idx     = tr.addr[4:2];
         if (tr.err !== exp_err) begin
-          msg = $sformatf("WB GPIO err flag mismatch at %h (sel=%b): got %b expected %b", tr.addr, tr.strb, tr.err, exp_err);
+          msg = $sformatf("WB GPIO err flag mismatch at %h (sel=%b): got %b expected %b", tr.addr, tr.strb, tr.err,
+                          exp_err);
           errors++;
           $error("%s", msg);
         end else if (!exp_err) begin

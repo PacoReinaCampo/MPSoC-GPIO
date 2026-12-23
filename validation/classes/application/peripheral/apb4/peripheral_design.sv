@@ -40,9 +40,12 @@
 
 import peripheral_apb4_pkg::*;
 
+// Expose the APB4 GPIO signals to the testbench.
 module peripheral_design (
+  // Clock and reset for bus transfers.
   input  logic                    pclk,
   input  logic                    presetn,
+  // APB4 request and response signals.
   input  logic                    psel,
   input  logic                    penable,
   input  logic [PADDR_SIZE  -1:0] paddr,
@@ -52,29 +55,32 @@ module peripheral_design (
   output logic [PDATA_SIZE  -1:0] prdata,
   output logic                    pready,
   output logic                    pslverr,
+  // GPIO pin data, direction controls and interrupt status.
   output logic                    irq_o,
   input  logic [PDATA_SIZE  -1:0] gpio_i,
   output logic [PDATA_SIZE  -1:0] gpio_o,
   output logic [PDATA_SIZE  -1:0] gpio_oe
 );
+
+  // Pass the testbench bus and GPIO pins through to the peripheral.
   peripheral_gpio_apb4 #(
-    .PDATA_SIZE (PDATA_SIZE),
-    .PADDR_SIZE (PADDR_SIZE)
+    .PDATA_SIZE(PDATA_SIZE),
+    .PADDR_SIZE(PADDR_SIZE)
   ) u_dut (
-    .PRESETn (presetn),
-    .PCLK    (pclk),
-    .PSEL    (psel),
-    .PENABLE (penable),
-    .PADDR   (paddr),
-    .PWRITE  (pwrite),
-    .PSTRB   (pstrb),
-    .PWDATA  (pwdata),
-    .PRDATA  (prdata),
-    .PREADY  (pready),
-    .PSLVERR (pslverr),
-    .irq_o   (irq_o),
-    .gpio_i  (gpio_i),
-    .gpio_o  (gpio_o),
-    .gpio_oe (gpio_oe)
+    .presetn(presetn),
+    .pclk   (pclk),
+    .psel   (psel),
+    .penable(penable),
+    .paddr  (paddr),
+    .pwrite (pwrite),
+    .pstrb  (pstrb),
+    .pwdata (pwdata),
+    .prdata (prdata),
+    .pready (pready),
+    .pslverr(pslverr),
+    .irq_o  (irq_o),
+    .gpio_i (gpio_i),
+    .gpio_o (gpio_o),
+    .gpio_oe(gpio_oe)
   );
 endmodule

@@ -39,35 +39,43 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_apb4_pkg.all;
 
-use work.peripheral_apb4_pkg.all;
+-- Static APB4 target for bus integration.
 
 entity peripheral_bfm_slave_apb4 is
   generic (
+    -- APB4 interface dimensions in bits.
     PADDR_SIZE : integer := 32;
     PDATA_SIZE : integer := 32
   );
   port (
-    PRESETn    : in  std_logic;
-    PCLK       : in  std_logic;
-    PSEL       : in  std_logic;
-    PENABLE    : in  std_logic;
-    PADDR      : in  std_logic_vector(PADDR_SIZE-1 downto 0);
-    PPROT      : in  std_logic_vector(2 downto 0);
-    PWRITE     : in  std_logic;
-    PSTRB      : in  std_logic_vector(PDATA_SIZE/8-1 downto 0);
-    PWDATA     : in  std_logic_vector(PDATA_SIZE-1 downto 0);
-    PRDATA     : out std_logic_vector(PDATA_SIZE-1 downto 0);
-    PREADY     : out std_logic;
-    PSLVERR    : out std_logic
+    -- APB4 clock, active-low reset and bus signals.
+    presetn : in    std_logic;
+    pclk    : in    std_logic;
+    psel    : in    std_logic;
+    penable : in    std_logic;
+    paddr   : in    std_logic_vector(PADDR_SIZE - 1 downto 0);
+    pprot   : in    std_logic_vector(2 downto 0);
+    pwrite  : in    std_logic;
+    pstrb   : in    std_logic_vector(PDATA_SIZE / 8 - 1 downto 0);
+    pwdata  : in    std_logic_vector(PDATA_SIZE - 1 downto 0);
+    prdata  : out   std_logic_vector(PDATA_SIZE - 1 downto 0);
+    pready  : out   std_logic;
+    pslverr : out   std_logic
   );
-end peripheral_bfm_slave_apb4;
+end entity peripheral_bfm_slave_apb4;
+
+-- Tie the bus outputs to fixed levels without issuing transactions.
 
 architecture rtl of peripheral_bfm_slave_apb4 is
+
 begin
-  PRDATA     <= (others => '0');
-  PREADY     <= '0';
-  PSLVERR    <= '0';
-end rtl;
+
+  prdata  <= (others => '0');
+  pready  <= '0';
+  pslverr <= '0';
+
+end architecture rtl;

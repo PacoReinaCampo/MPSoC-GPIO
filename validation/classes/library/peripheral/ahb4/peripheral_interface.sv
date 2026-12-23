@@ -38,9 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share AHB-Lite timing and transfer signals between the testbench and the AHB-Lite GPIO.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic hclk
 );
+
+  // AHB-Lite transfer signals.
   logic        hresetn;
   logic        hsel;
   logic [31:0] haddr;
@@ -55,6 +59,8 @@ interface peripheral_design_if (
   logic        hreadyout;
   logic        hresp;
   logic [31:0] hrdata;
+
+  // GPIO pin data, direction controls and interrupt status.
   logic        irq_o;
   logic [31:0] gpio_i;
   logic [31:0] gpio_o;

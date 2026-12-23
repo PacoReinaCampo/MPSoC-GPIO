@@ -38,27 +38,33 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Shared Wishbone bus widths and protocol definitions.
 package peripheral_wb_pkg;
 
   //////////////////////////////////////////////////////////////////////////////
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
+  // Wishbone address, data and select widths.
   localparam WB_ADDR_WIDTH = 32;
   localparam WB_DATA_WIDTH = 32;
-  localparam WB_SEL_WIDTH  = WB_DATA_WIDTH / 8;
+  localparam WB_SEL_WIDTH = WB_DATA_WIDTH / 8;
 
+  // Encoding used by the cycle classifier.
   localparam CLASSIC_CYCLE = 1'b0;
   localparam BURST_CYCLE = 1'b1;
 
+  // Transfer direction as selected by the write enable.
   localparam READ = 1'b0;
   localparam WRITE = 1'b1;
 
+  // Cycle type identifiers for individual and burst accesses.
   localparam [2:0] CTI_CLASSIC = 3'b000;
   localparam [2:0] CTI_CONST_BURST = 3'b001;
   localparam [2:0] CTI_INC_BURST = 3'b010;
   localparam [2:0] CTI_END_OF_BURST = 3'b111;
 
+  // Burst address progression and wrap lengths.
   localparam [1:0] BTE_LINEAR = 2'd0;
   localparam [1:0] BTE_WRAP_4 = 2'd1;
   localparam [1:0] BTE_WRAP_8 = 2'd2;
@@ -68,14 +74,18 @@ package peripheral_wb_pkg;
   // Functions
   //////////////////////////////////////////////////////////////////////////////
 
+  // Classify the cycle from its Wishbone cycle type identifier.
   function get_cycle_type;
+    // Cycle type sampled from the master.
     input [2:0] cti;
     begin
       get_cycle_type = (cti === CTI_CLASSIC) ? CLASSIC_CYCLE : BURST_CYCLE;
     end
   endfunction
 
+  // Identify a classic transfer or the final beat of a burst.
   function wb_is_last;
+    // Cycle type for the current beat.
     input [2:0] cti;
     begin
       case (cti)
@@ -88,16 +98,21 @@ package peripheral_wb_pkg;
     end
   endfunction
 
+  // Advance a Wishbone byte address with the selected wrap boundary.
   function [31:0] wb_next_adr;
+    // Starting address and burst increment controls.
     input [31:0] adr_i;
     input [2:0] cti_i;
     input [1:0] bte_i;
 
+    // Bus data width in bits.
     input integer dw;
 
-    reg     [31:0] adr;
+    // Word index before restoration of byte addressing.
+    reg [31:0] adr;
 
-    integer        shift;
+    // Number of low address bits removed for the data width.
+    integer shift;
 
     begin
       if (dw == 64) begin

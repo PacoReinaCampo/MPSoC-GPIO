@@ -39,39 +39,47 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_apb4_pkg.all;
 
-use work.peripheral_apb4_pkg.all;
+-- Static APB4 initiator for bus integration.
 
 entity peripheral_bfm_master_apb4 is
   generic (
+    -- APB4 interface dimensions in bits.
     PADDR_SIZE : integer := 32;
     PDATA_SIZE : integer := 32
   );
   port (
-    PRESETn    : in  std_logic;
-    PCLK       : in  std_logic;
-    PSEL       : out std_logic;
-    PENABLE    : out std_logic;
-    PADDR      : out std_logic_vector(PADDR_SIZE-1 downto 0);
-    PPROT      : out std_logic_vector(2 downto 0);
-    PWRITE     : out std_logic;
-    PSTRB      : out std_logic_vector(PDATA_SIZE/8-1 downto 0);
-    PWDATA     : out std_logic_vector(PDATA_SIZE-1 downto 0);
-    PRDATA     : in  std_logic_vector(PDATA_SIZE-1 downto 0);
-    PREADY     : in  std_logic;
-    PSLVERR    : in  std_logic
+    -- APB4 clock, active-low reset and bus signals.
+    presetn : in    std_logic;
+    pclk    : in    std_logic;
+    psel    : out   std_logic;
+    penable : out   std_logic;
+    paddr   : out   std_logic_vector(PADDR_SIZE - 1 downto 0);
+    pprot   : out   std_logic_vector(2 downto 0);
+    pwrite  : out   std_logic;
+    pstrb   : out   std_logic_vector(PDATA_SIZE / 8 - 1 downto 0);
+    pwdata  : out   std_logic_vector(PDATA_SIZE - 1 downto 0);
+    prdata  : in    std_logic_vector(PDATA_SIZE - 1 downto 0);
+    pready  : in    std_logic;
+    pslverr : in    std_logic
   );
-end peripheral_bfm_master_apb4;
+end entity peripheral_bfm_master_apb4;
+
+-- Tie the bus outputs to fixed levels without issuing transactions.
 
 architecture rtl of peripheral_bfm_master_apb4 is
+
 begin
-  PSEL       <= '0';
-  PENABLE    <= '0';
-  PADDR      <= (others => '0');
-  PPROT      <= (others => '0');
-  PWRITE     <= '0';
-  PSTRB      <= (others => '0');
-  PWDATA     <= (others => '0');
-end rtl;
+
+  psel    <= '0';
+  penable <= '0';
+  paddr   <= (others => '0');
+  pprot   <= (others => '0');
+  pwrite  <= '0';
+  pstrb   <= (others => '0');
+  pwdata  <= (others => '0');
+
+end architecture rtl;

@@ -38,21 +38,31 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive AHB-Lite requests and wait for each transfer to complete.
 class peripheral_uvm_driver extends uvm_driver #(peripheral_uvm_sequence_item);
   `uvm_component_utils(peripheral_uvm_driver)
+
+  // Bus interface and request source.
   virtual peripheral_design_if vif;
 
-  function new(string name = "driver", uvm_component parent = null);
+  // Pass the component identity and parent to UVM.
+  function new(input string name = "driver",  // UVM instance name.
+               input uvm_component parent = null);  // Parent in the UVM hierarchy.
     super.new(name, parent);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  // Retrieve the virtual interface from the test configuration.
+  function void build_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
       `uvm_fatal(get_type_name(), "Virtual interface not set")
   endfunction
 
-  task run_phase(uvm_phase phase);
+  // Translate each queued request into bus signaling.
+  task run_phase(
+    /* Current UVM phase. */ uvm_phase phase);
+    // Request currently being driven.
     peripheral_uvm_sequence_item tr;
     forever begin
       seq_item_port.get_next_item(tr);
@@ -62,8 +72,7 @@ class peripheral_uvm_driver extends uvm_driver #(peripheral_uvm_sequence_item);
       vif.haddr  = tr.addr;
       vif.htrans = HTRANS_NONSEQ;
       vif.hwrite = tr.is_write;
-      vif.hsize  = (tr.strb == 4'b0001) ? HSIZE_BYTE :
-                   (tr.strb == 4'b0011) ? HSIZE_HWORD : HSIZE_WORD;
+      vif.hsize  = (tr.strb == 4'b0001) ? HSIZE_BYTE : (tr.strb == 4'b0011) ? HSIZE_HWORD : HSIZE_WORD;
       vif.hready = vif.hreadyout;
       @(posedge vif.hclk);
 

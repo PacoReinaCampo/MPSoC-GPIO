@@ -39,111 +39,151 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_apb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_apb4_pkg.all;
 
+-- Publish the APB4 bus target reference interface.
 package peripheral_types_model_pkg is
 
   component peripheral_types_model is
     generic (
-    MEM_DEPTH : positive := 64
+      -- Number of words in the test memory.
+      MEM_DEPTH : positive := 64
     );
     port (
-    pclk    : in  std_logic;
-    presetn : in  std_logic;
+      -- APB4 clock, active-low reset and bus signals.
+      pclk    : in    std_logic;
+      presetn : in    std_logic;
 
-    paddr   : in  std_logic_vector(PADDR_SIZE - 1 downto 0);
-    pprot   : in  std_logic_vector(2 downto 0);
-    psel    : in  std_logic;
-    penable : in  std_logic;
-    pwrite  : in  std_logic;
-    pwdata  : in  std_logic_vector(PDATA_SIZE - 1 downto 0);
-    pstrb   : in  std_logic_vector(PSTRB_SIZE - 1 downto 0);
+      -- APB address, control and write data.
+      paddr   : in    std_logic_vector(PADDR_SIZE - 1 downto 0);
+      pprot   : in    std_logic_vector(2 downto 0);
+      psel    : in    std_logic;
+      penable : in    std_logic;
+      pwrite  : in    std_logic;
+      pwdata  : in    std_logic_vector(PDATA_SIZE - 1 downto 0);
+      pstrb   : in    std_logic_vector(PSTRB_SIZE - 1 downto 0);
 
-    pready  : out std_logic;
-    prdata  : out std_logic_vector(PDATA_SIZE - 1 downto 0);
-    pslverr : out std_logic
+      -- APB transfer completion and read response.
+      pready  : out   std_logic;
+      prdata  : out   std_logic_vector(PDATA_SIZE - 1 downto 0);
+      pslverr : out   std_logic
     );
   end component peripheral_types_model;
 
-  procedure check_apb4_word(
-    constant label_s : in string;
-    constant dut_val : in std_logic_vector(PDATA_SIZE - 1 downto 0);
-    constant ref_val : in std_logic_vector(PDATA_SIZE - 1 downto 0);
-    constant exp_val : in std_logic_vector(PDATA_SIZE - 1 downto 0);
-    constant dut_err : in std_logic;
-    constant ref_err : in std_logic;
-    constant exp_err : in std_logic
+  -- Compare the APB4 results against the expected values.
+
+  procedure check_apb4_word (
+    -- Diagnostic context and values to compare.
+    constant LABEL_S : in string;
+    constant DUT_VAL : in std_logic_vector(PDATA_SIZE - 1 downto 0);
+    constant REF_VAL : in std_logic_vector(PDATA_SIZE - 1 downto 0);
+    constant EXP_VAL : in std_logic_vector(PDATA_SIZE - 1 downto 0);
+    constant DUT_ERR : in std_logic;
+    constant REF_ERR : in std_logic;
+    constant EXP_ERR : in std_logic
   );
 
 end package peripheral_types_model_pkg;
 
+-- Implement the shared APB4 verification helpers.
+
 package body peripheral_types_model_pkg is
-  procedure check_apb4_word(
-    constant label_s : in string;
-    constant dut_val : in std_logic_vector(PDATA_SIZE - 1 downto 0);
-    constant ref_val : in std_logic_vector(PDATA_SIZE - 1 downto 0);
-    constant exp_val : in std_logic_vector(PDATA_SIZE - 1 downto 0);
-    constant dut_err : in std_logic;
-    constant ref_err : in std_logic;
-    constant exp_err : in std_logic
+
+  -- Compare the APB4 results against the expected values.
+
+  procedure check_apb4_word (
+    -- Diagnostic context and values to compare.
+    constant LABEL_S : in string;
+    constant DUT_VAL : in std_logic_vector(PDATA_SIZE - 1 downto 0);
+    constant REF_VAL : in std_logic_vector(PDATA_SIZE - 1 downto 0);
+    constant EXP_VAL : in std_logic_vector(PDATA_SIZE - 1 downto 0);
+    constant DUT_ERR : in std_logic;
+    constant REF_ERR : in std_logic;
+    constant EXP_ERR : in std_logic
   ) is
   begin
-    assert dut_err = exp_err and ref_err = exp_err
-      report "APB4 pslverr mismatch in " & label_s severity failure;
-    if exp_err = PSLVERR_OKAY then
-      assert dut_val = exp_val and ref_val = exp_val
-        report "APB4 prdata mismatch in " & label_s &
-               " dut=" & to_hstring(dut_val) & " exp=" & to_hstring(exp_val)
+
+    -- Check the APB4 ERR result against the expected response.
+    a_dut_err : assert DUT_ERR = EXP_ERR and REF_ERR = EXP_ERR
+      report "APB4 pslverr mismatch in " & LABEL_S severity failure;
+
+    if EXP_ERR = PSLVERR_OKAY then
+      -- Check the APB4 VAL result against the expected response.
+      a_dut_val : assert DUT_VAL = EXP_VAL and REF_VAL = EXP_VAL
+        report "APB4 prdata mismatch in " & LABEL_S &
+               " dut=" & to_hstring(DUT_VAL) & " exp=" & to_hstring(EXP_VAL)
         severity failure;
     end if;
-  end procedure;
+
+  end procedure check_apb4_word;
+
 end package body peripheral_types_model_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_apb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_apb4_pkg.all;
+
+-- Provide reference outputs for the APB4 bus target checks.
 
 entity peripheral_types_model is
   generic (
+    -- Number of words in the test memory.
     MEM_DEPTH : positive := 64
   );
   port (
-    pclk    : in  std_logic;
-    presetn : in  std_logic;
+    -- APB4 clock, active-low reset and bus signals.
+    pclk    : in    std_logic;
+    presetn : in    std_logic;
 
-    paddr   : in  std_logic_vector(PADDR_SIZE - 1 downto 0);
-    pprot   : in  std_logic_vector(2 downto 0);
-    psel    : in  std_logic;
-    penable : in  std_logic;
-    pwrite  : in  std_logic;
-    pwdata  : in  std_logic_vector(PDATA_SIZE - 1 downto 0);
-    pstrb   : in  std_logic_vector(PSTRB_SIZE - 1 downto 0);
+    -- APB address, control and write data.
+    paddr   : in    std_logic_vector(PADDR_SIZE - 1 downto 0);
+    pprot   : in    std_logic_vector(2 downto 0);
+    psel    : in    std_logic;
+    penable : in    std_logic;
+    pwrite  : in    std_logic;
+    pwdata  : in    std_logic_vector(PDATA_SIZE - 1 downto 0);
+    pstrb   : in    std_logic_vector(PSTRB_SIZE - 1 downto 0);
 
-    pready  : out std_logic;
-    prdata  : out std_logic_vector(PDATA_SIZE - 1 downto 0);
-    pslverr : out std_logic
+    -- APB transfer completion and read response.
+    pready  : out   std_logic;
+    prdata  : out   std_logic_vector(PDATA_SIZE - 1 downto 0);
+    pslverr : out   std_logic
   );
 end entity peripheral_types_model;
 
+-- Handle APB4 requests and generate read and write responses.
+
 architecture behavioral of peripheral_types_model is
+
+  -- Addressable words in the test memory.
+
   type mem_t is array (0 to MEM_DEPTH - 1) of std_logic_vector(PDATA_SIZE - 1 downto 0);
-  signal memory    : mem_t := (others => (others => '0'));
-  signal pready_q  : std_logic := '0';
+
+  -- Test memory initialized to zero.
+  signal memory    : mem_t                                     := (others => (others => '0'));
+  signal pready_q  : std_logic                                 := '0';
   signal prdata_q  : std_logic_vector(PDATA_SIZE - 1 downto 0) := (others => '0');
-  signal pslverr_q : std_logic := PSLVERR_OKAY;
+  signal pslverr_q : std_logic                                 := PSLVERR_OKAY;
+
 begin
+
   pready  <= pready_q;
   prdata  <= prdata_q;
   pslverr <= pslverr_q;
 
-  process (pclk, presetn)
+  -- Service APB4 accesses and update the target state.
+  p_bus_target : process (pclk, presetn)
+
+    -- Address index and access control values.
     variable idx      : integer range 0 to MEM_DEPTH - 1;
     variable addr_oob : boolean;
     variable word_v   : std_logic_vector(PDATA_SIZE - 1 downto 0);
+
   begin
+
     if presetn = '0' then
       memory    <= (others => (others => '0'));
       pready_q  <= '0';
@@ -170,11 +210,15 @@ begin
         -- APB4 ACCESS phase
         if pwrite = '1' and not addr_oob then
           word_v := memory(idx);
+
           for b in 0 to PSTRB_SIZE - 1 loop
+
             if pstrb(b) = '1' then
               word_v(8 * b + 7 downto 8 * b) := pwdata(8 * b + 7 downto 8 * b);
             end if;
+
           end loop;
+
           memory(idx) <= word_v;
         end if;
         pready_q  <= '0';
@@ -184,5 +228,7 @@ begin
         pslverr_q <= PSLVERR_OKAY;
       end if;
     end if;
-  end process;
+
+  end process p_bus_target;
+
 end architecture behavioral;

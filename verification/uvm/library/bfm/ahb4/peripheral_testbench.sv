@@ -43,35 +43,45 @@ import uvm_pkg::*;
 
 `include "peripheral_model.sv"
 
-module peripheral_uvm_testbench;
+// Connect the AHB-Lite slave model to the test interface and simulation clock.
+module peripheral_uvm_tb;
+
+  // The two-state clock starts low.
   bit hclk;
 
-  always #5 hclk = ~hclk;
+  // Toggle every five simulation time units for a ten-unit clock period.
+  always begin : p_bus_clock
+    #5 hclk = ~hclk;
+  end
 
-  peripheral_design_if vif (hclk);
+  // Distribute the generated clock to the shared bus interface.
+  peripheral_design_if u_bus (hclk);
 
-  peripheral_design dut (
-    .hclk     (vif.hclk),
-    .hresetn  (vif.hresetn),
-    .hsel     (vif.hsel),
-    .haddr    (vif.haddr),
-    .htrans   (vif.htrans),
-    .hwrite   (vif.hwrite),
-    .hsize    (vif.hsize),
-    .hburst   (vif.hburst),
-    .hprot    (vif.hprot),
-    .hmastlock(vif.hmastlock),
-    .hwdata   (vif.hwdata),
-    .hready   (vif.hready),
-    .hreadyout(vif.hreadyout),
-    .hresp    (vif.hresp),
-    .hrdata   (vif.hrdata)
+  // Connect the AHB-Lite slave model to the test signals.
+  peripheral_design u_design (
+    .hclk     (u_bus.hclk),
+    .hresetn  (u_bus.hresetn),
+    .hsel     (u_bus.hsel),
+    .haddr    (u_bus.haddr),
+    .htrans   (u_bus.htrans),
+    .hwrite   (u_bus.hwrite),
+    .hsize    (u_bus.hsize),
+    .hburst   (u_bus.hburst),
+    .hprot    (u_bus.hprot),
+    .hmastlock(u_bus.hmastlock),
+    .hwdata   (u_bus.hwdata),
+    .hready   (u_bus.hready),
+    .hreadyout(u_bus.hreadyout),
+    .hresp    (u_bus.hresp),
+    .hrdata   (u_bus.hrdata)
   );
 
-  initial begin
-    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", vif);
+  // Publish the bus interface before UVM builds the test hierarchy.
+  initial begin : p_uvm_test
+    // Publish the concrete interface instance under the key used by the driver and monitor.
+    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", u_bus);
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_uvm_testbench);
+    $dumpvars(0, peripheral_uvm_tb);
     run_test("peripheral_uvm_test");
   end
 endmodule

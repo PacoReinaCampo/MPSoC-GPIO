@@ -38,23 +38,30 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Send write and read transactions to the Backbone sequencer.
 class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_item);
   `uvm_object_utils(peripheral_uvm_sequence)
+
+  // Number of write and read pairs to generate.
   int count;
 
-  function new(string name = "peripheral_uvm_sequence");
+  // Initialize the UVM object with its instance name.
+  function new(
+    /* UVM instance name. */ string name = "peripheral_uvm_sequence");
     super.new(name);
     count = 8;
   endfunction
 
+  // Send paired accesses and complete the sequence with a boundary case.
   task body();
-    peripheral_uvm_sequence_item tr;
-    logic [13:0] rw_addrs [0:5] = '{ 14'h0011, 14'h0012, 14'h000D, 14'h000F, 14'h0019, 14'h001B };
-    logic [13:0] target;
+    // Sequence items and stimulus data for write and read pairs.
+    peripheral_uvm_sequence_item        tr;
+    logic                        [13:0] rw_addrs[0:5] = '{14'h0011, 14'h0012, 14'h000D, 14'h000F, 14'h0019, 14'h001B};
+    logic                        [13:0] target;
 
     for (int i = 0; i < count; i++) begin
-      target = rw_addrs[i % 6];
-      tr = peripheral_uvm_sequence_item::type_id::create($sformatf("wr_%0d", i));
+      target = rw_addrs[i%6];
+      tr     = peripheral_uvm_sequence_item::type_id::create($sformatf("wr_%0d", i));
       start_item(tr);
       tr.is_write = 1'b1;
       tr.addr     = target;

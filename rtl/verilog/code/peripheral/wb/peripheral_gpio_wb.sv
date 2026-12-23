@@ -39,7 +39,10 @@
 //   Damjan Lampret <lampret@opencores.org>
 //   Francisco Javier Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Control GPIO direction, data and interrupt generation over Wishbone.
+// State updates on rising wb_clk_i edges with asynchronous active-high reset on wb_rst_i.
 module peripheral_gpio_wb #(
+  // Bus and pin widths, with selectable input synchronization and output registration.
   parameter WB_DATA_WIDTH         = 32,
   parameter WB_ADDR_WIDTH         = 8,
   parameter GPIO_WIDTH            = 32,
@@ -48,8 +51,8 @@ module peripheral_gpio_wb #(
   parameter REGISTER_GPIO_INPUTS  = "DISABLED"
 ) (
   // WISHBONE Interface
-  input                      wb_clk_i,  // Clock
-  input                      wb_rst_i,  // Reset
+  input                      wb_clk_i,  // Rising-edge bus clock
+  input                      wb_rst_i,  // Active-high asynchronous reset
   input                      wb_cyc_i,  // cycle valid input
   input  [WB_ADDR_WIDTH-1:0] wb_adr_i,  // address bus inputs
   input  [WB_DATA_WIDTH-1:0] wb_dat_i,  // input data bus
@@ -67,6 +70,7 @@ module peripheral_gpio_wb #(
   // External GPIO Interface
   input [GPIO_WIDTH-1:0] ext_pad_i,  // GPIO Inputs
 
+  // Wishbone clock, reset and bus signals.
   output [GPIO_WIDTH-1:0] ext_pad_o,   // GPIO Outputs
   output [GPIO_WIDTH-1:0] ext_padoe_o  // GPIO output drivers enables
 );
@@ -75,7 +79,8 @@ module peripheral_gpio_wb #(
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
-  // Strict 32-bit WISHBONE access
+  // The strict path writes a complete register. The GPIO_WB_BYTES alternatives
+  // update only the byte lanes enabled by wb_sel_i.
 
   // If this one is defined, all WISHBONE accesses must be 32-bit. If it is
   // not defined, err_o is asserted whenever 8- or 16-bit access is made.
@@ -205,7 +210,8 @@ module peripheral_gpio_wb #(
   wire [GPIO_WIDTH-1:0] rgpio_nec;  // No register
 `endif
 
-  wire [   GPIO_WIDTH-1:0] ext_pad_s;
+  // Pad samples after optional synchronization.
+  wire [GPIO_WIDTH-1:0] ext_pad_s;
 
   // Internal wires & regs
   wire                     rgpio_out_sel;  // RGPIO_OUT select
@@ -230,12 +236,12 @@ module peripheral_gpio_wb #(
 
   wire [GPIO_WIDTH   -1:0] out_pad;  // GPIO Outputs
 
-  // synchronize inputs to system clock
-  reg  [   GPIO_WIDTH-1:0] sync;
-  reg  [   GPIO_WIDTH-1:0] ext_pad_sync;
+  // Synchronize inputs to the system clock.
+  reg [GPIO_WIDTH-1:0] sync;
+  reg [GPIO_WIDTH-1:0] ext_pad_sync;
 
   // GPIO Outputs
-  wire [   GPIO_WIDTH-1:0] ext_pad_g;
+  wire [GPIO_WIDTH-1:0] ext_pad_g;
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
@@ -249,7 +255,8 @@ module peripheral_gpio_wb #(
   // WB Acknowledge
   assign wb_ack = wb_cyc_i & wb_stb_i & !wb_err_s;
 
-  always @(posedge wb_clk_i or posedge wb_rst_i) begin
+  // Generate the registered Wishbone acknowledgment.
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_acknowledge
     if (wb_rst_i) begin
       wb_ack_s <= 1'b0;
     end else begin
@@ -266,7 +273,8 @@ module peripheral_gpio_wb #(
   assign wb_err = wb_cyc_i & wb_stb_i & !full_decoding;
 `endif
 
-  always @(posedge wb_clk_i or posedge wb_rst_i) begin
+  // Register an error for an invalid bus access.
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_bus_error
     if (wb_rst_i) begin
       wb_err_s <= 1'b0;
     end else begin
@@ -278,7 +286,8 @@ module peripheral_gpio_wb #(
 
   // Full address decoder
 `ifdef GPIO_FULL_DECODE
-  assign full_decoding = (wb_adr_i[`GPIO_ADDRHH:`GPIO_ADDRHL] == {`GPIO_ADDRHH - `GPIO_ADDRHL + 1{1'b0}}) & (wb_adr_i[`GPIO_ADDRLH:`GPIO_ADDRLL] == {`GPIO_ADDRLH - `GPIO_ADDRLL + 1{1'b0}});
+  assign full_decoding = (wb_adr_i[`GPIO_ADDRHH:`GPIO_ADDRHL] == {`GPIO_ADDRHH - `GPIO_ADDRHL + 1{1'b0}}) &
+    (wb_adr_i[`GPIO_ADDRLH:`GPIO_ADDRLL] == {`GPIO_ADDRLH - `GPIO_ADDRLL + 1{1'b0}});
 `else
   assign full_decoding = 1'b1;
 `endif
@@ -314,7 +323,8 @@ module peripheral_gpio_wb #(
 
   // Write to RGPIO_CTRL or update of RGPIO_CTRL[INT] bit
 `ifdef GPIO_RGPIO_CTRL
-  always @(posedge wb_clk_i or posedge wb_rst_i) begin
+  // Retain the interrupt control bits between writes.
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_interrupt_control
     if (wb_rst_i) begin
       rgpio_ctrl <= 2'b0;
     end else if (rgpio_ctrl_sel && wb_we_i) begin
@@ -329,7 +339,7 @@ module peripheral_gpio_wb #(
 
   // Write to RGPIO_OUT
 `ifdef GPIO_RGPIO_OUT
-  always @(posedge wb_clk_i or posedge wb_rst_i) begin
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_output_latch
     if (wb_rst_i) begin
       rgpio_out <= {GPIO_WIDTH{1'b0}};
     end else if (rgpio_out_sel && wb_we_i) begin
@@ -362,7 +372,7 @@ module peripheral_gpio_wb #(
 
   // Write to RGPIO_OE.
 `ifdef GPIO_RGPIO_OE
-  always @(posedge wb_clk_i or posedge wb_rst_i)
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_output_enable
     if (wb_rst_i) begin
       rgpio_oe <= {GPIO_WIDTH{1'b0}};
     end else if (rgpio_oe_sel && wb_we_i) begin
@@ -388,13 +398,14 @@ module peripheral_gpio_wb #(
       if (wb_sel_i[0] == 1'b1) rgpio_oe[GPIO_WIDTH-1:0] <= wb_dat_i[GPIO_WIDTH-1:0];
 `endif
     end
+  end
 `else
   assign rgpio_oe = `GPIO_DEF_RGPIO_OE;  // RGPIO_OE = 0x0
 `endif
 
   // Write to RGPIO_INTE
 `ifdef GPIO_RGPIO_INTE
-  always @(posedge wb_clk_i or posedge wb_rst_i) begin
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_interrupt_enable
     if (wb_rst_i) begin
       rgpio_inte <= {GPIO_WIDTH{1'b0}};
     end else if (rgpio_inte_sel && wb_we_i) begin
@@ -427,7 +438,7 @@ module peripheral_gpio_wb #(
 
   // Write to RGPIO_PTRIG
 `ifdef GPIO_RGPIO_PTRIG
-  always @(posedge wb_clk_i or posedge wb_rst_i) begin
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_trigger_polarity
     if (wb_rst_i) begin
       rgpio_ptrig <= {GPIO_WIDTH{1'b0}};
     end else if (rgpio_ptrig_sel && wb_we_i) begin
@@ -460,7 +471,7 @@ module peripheral_gpio_wb #(
 
   // Write to RGPIO_AUX
 `ifdef GPIO_RGPIO_AUX
-  always @(posedge wb_clk_i or posedge wb_rst_i) begin
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_auxiliary_select
     if (wb_rst_i) begin
       rgpio_aux <= {GPIO_WIDTH{1'b0}};
     end else if (rgpio_aux_sel && wb_we_i) begin
@@ -493,7 +504,7 @@ module peripheral_gpio_wb #(
 
   // Write to RGPIO_ECLK
 `ifdef GPIO_RGPIO_ECLK
-  always @(posedge wb_clk_i or posedge wb_rst_i) begin
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_external_clock
     if (wb_rst_i) begin
       rgpio_eclk <= {GPIO_WIDTH{1'b0}};
     end else if (rgpio_eclk_sel && wb_we_i) begin
@@ -526,7 +537,7 @@ module peripheral_gpio_wb #(
 
   // Write to RGPIO_NEC
 `ifdef GPIO_RGPIO_NEC
-  always @(posedge wb_clk_i or posedge wb_rst_i) begin
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_negative_edge
     if (wb_rst_i) begin
       rgpio_nec <= {GPIO_WIDTH{1'b0}};
     end else if (rgpio_nec_sel && wb_we_i) begin
@@ -558,9 +569,9 @@ module peripheral_gpio_wb #(
 `endif
 
   generate
-    if (REGISTER_GPIO_INPUTS == "ENABLED") begin
-      // synchronize inputs to system clock
-      always @(posedge wb_clk_i or posedge wb_rst_i) begin
+    if (REGISTER_GPIO_INPUTS == "ENABLED") begin : gen_synchronized_inputs  // Two sampling stages.
+      // Synchronize inputs to the system clock.
+      always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_synchronize_inputs
         if (wb_rst_i) begin
           sync         <= {GPIO_WIDTH{1'b0}};
           ext_pad_sync <= {GPIO_WIDTH{1'b0}};
@@ -570,15 +581,14 @@ module peripheral_gpio_wb #(
         end
       end  // if (REGISTER_GPIO_INPUTS=="ENABLED")
       assign ext_pad_s = ext_pad_sync;
-    end else begin
+    end else begin : gen_direct_inputs
       // Pass straight through
       assign ext_pad_s = ext_pad_i;
     end
   endgenerate
 
-  // Latch into RGPIO_IN
 `ifdef GPIO_RGPIO_IN
-  always @(posedge wb_clk_i or posedge wb_rst_i) begin
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_capture_inputs  // Retain pad samples.
     if (wb_rst_i) begin
       rgpio_in <= {GPIO_WIDTH{1'b0}};
     end else begin
@@ -592,61 +602,62 @@ module peripheral_gpio_wb #(
   assign in_muxed = ext_pad_s;
 
   // Mux all registers when doing a read of GPIO registers
-  always @(wb_adr_i or rgpio_in or rgpio_out or rgpio_oe or rgpio_inte or rgpio_ptrig or rgpio_aux or rgpio_ctrl or rgpio_ints or rgpio_eclk or rgpio_nec) begin
+  always @(wb_adr_i or rgpio_in or rgpio_out or rgpio_oe or rgpio_inte or rgpio_ptrig or rgpio_aux or rgpio_ctrl or
+           rgpio_ints or rgpio_eclk or rgpio_nec) begin : p_read_mux
     case (wb_adr_i[`GPIO_OFS_BITS])  // synopsys full_case parallel_case
 `ifdef GPIO_RGPIO_OUT
       `GPIO_RGPIO_OUT: begin
-        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_out;
+        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_out;  // Output latch before pad selection.
       end
 `endif
 `ifdef GPIO_RGPIO_OE
       `GPIO_RGPIO_OE: begin
-        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_oe;
+        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_oe;  // Direction control for each pin.
       end
 `endif
 `ifdef GPIO_RGPIO_INTE
       `GPIO_RGPIO_INTE: begin
-        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_inte;
+        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_inte;  // Enabled interrupt sources.
       end
 `endif
 `ifdef GPIO_RGPIO_PTRIG
       `GPIO_RGPIO_PTRIG: begin
-        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_ptrig;
+        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_ptrig;  // Selected interrupt polarity.
       end
 `endif
 `ifdef GPIO_RGPIO_NEC
       `GPIO_RGPIO_NEC: begin
-        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_nec;
+        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_nec;  // Negative-edge clock selection.
       end
 `endif
 `ifdef GPIO_RGPIO_ECLK
       `GPIO_RGPIO_ECLK: begin
-        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_eclk;
+        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_eclk;  // External clock selection.
       end
 `endif
 `ifdef GPIO_RGPIO_AUX
       `GPIO_RGPIO_AUX: begin
-        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_aux;
+        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_aux;  // Auxiliary function selection.
       end
 `endif
 `ifdef GPIO_RGPIO_CTRL
       `GPIO_RGPIO_CTRL: begin
-        wb_dat[1:0]               = rgpio_ctrl;
+        wb_dat[1:0]               = rgpio_ctrl;  // Zero-extend the two control bits.
         wb_dat[WB_DATA_WIDTH-1:2] = {WB_DATA_WIDTH - 2{1'b0}};
       end
 `endif
 `ifdef GPIO_RGPIO_INTS
       `GPIO_RGPIO_INTS: begin
-        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_ints;
+        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_ints;  // Pending interrupt flags.
       end
 `endif
       default: begin
-        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_in;
+        wb_dat[WB_DATA_WIDTH-1:0] = rgpio_in;  // Default readback is the sampled pin vector.
       end
     endcase
   end
 
-  always @(posedge wb_clk_i or posedge wb_rst_i) begin
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_read_data
     if (wb_rst_i) begin
       wb_dat_s <= {WB_DATA_WIDTH{1'b0}};
     end else begin
@@ -658,7 +669,7 @@ module peripheral_gpio_wb #(
 
   // RGPIO_INTS
 `ifdef GPIO_RGPIO_INTS
-  always @(posedge wb_clk_i or posedge wb_rst_i) begin
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_interrupt_status
     if (wb_rst_i) begin
       rgpio_ints <= {GPIO_WIDTH{1'b0}};
     end else if (rgpio_ints_sel && wb_we_i) begin
@@ -668,13 +679,14 @@ module peripheral_gpio_wb #(
     end
   end
 `else
+  // The unregistered path feeds back the pending status.
   assign rgpio_ints = (rgpio_ints | ((in_muxed ^ rgpio_in) & ~(in_muxed ^ rgpio_ptrig)) & rgpio_inte);
 `endif
 
   // Generate interrupt request
   assign wb_inta = |rgpio_ints ? rgpio_ctrl[`GPIO_RGPIO_CTRL_INTE] : 1'b0;
 
-  always @(posedge wb_clk_i or posedge wb_rst_i) begin
+  always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_interrupt_request
     if (wb_rst_i) begin
       wb_inta_s <= 1'b0;
     end else begin
@@ -682,19 +694,21 @@ module peripheral_gpio_wb #(
     end
   end
 
-  assign wb_inta_o   = wb_inta_s;
+  assign wb_inta_o = wb_inta_s;
 
   // Output enables are RGPIO_OE bits
   assign ext_padoe_o = rgpio_oe;
 
   // Generate GPIO outputs
-  assign out_pad     = rgpio_out & ~rgpio_aux | aux_i & rgpio_aux;
+  assign out_pad = rgpio_out & ~rgpio_aux | aux_i & rgpio_aux;
 
   // Optional registration of GPIO outputs
   generate
+    // Choose registered or direct pad drive at elaboration.
     if (REGISTER_GPIO_OUTPUTS == "ENABLED") begin : gen_reg_out
+      // Pin values delayed by one Wishbone clock.
       reg [GPIO_WIDTH-1:0] ext_pad_reg;
-      always @(posedge wb_clk_i or posedge wb_rst_i) begin
+      always @(posedge wb_clk_i or posedge wb_rst_i) begin : p_register_outputs
         if (wb_rst_i) begin
           ext_pad_reg <= {GPIO_WIDTH{1'b0}};
         end else begin

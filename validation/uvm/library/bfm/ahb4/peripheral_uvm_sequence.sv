@@ -38,16 +38,24 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Send write and read transactions to the AHB-Lite sequencer.
 class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_item);
   `uvm_object_utils(peripheral_uvm_sequence)
+
+  // Number of write and read pairs to generate.
   int count = 8;
 
-  function new(string name = "peripheral_uvm_sequence");
+  // Initialize the UVM object with its instance name.
+  function new(
+    /* UVM instance name. */ string name = "peripheral_uvm_sequence");
     super.new(name);
   endfunction
 
+  // Send paired accesses and complete the sequence with a boundary case.
   task body();
-    peripheral_uvm_sequence_item wr_item, rd_item;
+    // Sequence items and stimulus data for write and read pairs.
+    peripheral_uvm_sequence_item wr_item;
+    peripheral_uvm_sequence_item rd_item;
     for (int i = 0; i < count; i++) begin
       wr_item = peripheral_uvm_sequence_item::type_id::create("wr_item");
       start_item(wr_item);

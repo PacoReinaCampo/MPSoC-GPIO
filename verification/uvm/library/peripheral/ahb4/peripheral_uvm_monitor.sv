@@ -38,33 +38,41 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture AHB-Lite transfers and forward observations to the scoreboard.
 class peripheral_uvm_monitor extends uvm_monitor;
   `uvm_component_utils(peripheral_uvm_monitor)
+
+  // Observed interface and destination for sampled transfers.
   virtual peripheral_design_if vif;
   uvm_analysis_port #(peripheral_uvm_sequence_item) item_collect_port;
 
-  function new(string name = "monitor", uvm_component parent = null);
+  // Pass the component identity and parent to UVM.
+  function new(input string name = "monitor",  // UVM instance name.
+               input uvm_component parent = null);  // Parent in the UVM hierarchy.
     super.new(name, parent);
     item_collect_port = new("item_collect_port", this);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  // Retrieve the virtual interface from the test configuration.
+  function void build_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
       `uvm_fatal(get_type_name(), "Virtual interface not set")
   endfunction
 
-  task run_phase(uvm_phase phase);
+  // Publish observed bus activity for independent checking.
+  task run_phase(
+    /* Current UVM phase. */ uvm_phase phase);
+    // Capture the transfer fields needed to reconstruct a transaction.
     peripheral_uvm_sequence_item tr;
     forever begin
       @(posedge vif.hclk);
-      if (vif.hresetn && vif.hsel && vif.hready &&
-          (vif.htrans == HTRANS_NONSEQ || vif.htrans == HTRANS_SEQ)) begin
-        tr = peripheral_uvm_sequence_item::type_id::create("tr");
+      if (vif.hresetn && vif.hsel && vif.hready && (vif.htrans == HTRANS_NONSEQ || vif.htrans == HTRANS_SEQ)) begin
+        tr          = peripheral_uvm_sequence_item::type_id::create("tr");
         tr.addr     = vif.haddr;
         tr.is_write = vif.hwrite;
-        tr.strb     = (vif.hsize == HSIZE_BYTE)  ? 4'b0001 :
-                      (vif.hsize == HSIZE_HWORD) ? 4'b0011 : 4'b1111;
+        tr.strb     = (vif.hsize == HSIZE_BYTE) ? 4'b0001 : (vif.hsize == HSIZE_HWORD) ? 4'b0011 : 4'b1111;
         @(posedge vif.hclk);
         if (vif.hreadyout === 1'b0) @(posedge vif.hclk);
         tr.wdata = vif.hwdata;

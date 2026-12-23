@@ -39,73 +39,79 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
+  use ieee.std_logic_1164.all;
+
+-- Adapt the packaged TileLink ports to the GPIO core.
 
 entity peripheral_gpio_tl_vhdl is
   port (
     -- Common and peripheral signals
-    clk                       : in  std_logic;
-    rst_n                     : in  std_logic;
-    irq_o                     : out std_logic;
-    gpio_i                    : in  std_logic_vector(31 downto 0);
-    gpio_o                    : out std_logic_vector(31 downto 0);
-    gpio_oe                   : out std_logic_vector(31 downto 0);
+    clk     : in    std_logic;
+    rst_n   : in    std_logic;
+    irq_o   : out   std_logic;
+    gpio_i  : in    std_logic_vector(31 downto 0);
+    gpio_o  : out   std_logic_vector(31 downto 0);
+    gpio_oe : out   std_logic_vector(31 downto 0);
 
     -- TileLink slave interface
-    s_tl_a_valid              : in  std_logic;
-    s_tl_a_ready              : out std_logic;
-    s_tl_a_opcode             : in  std_logic_vector(2 downto 0);
-    s_tl_a_param              : in  std_logic_vector(2 downto 0);
-    s_tl_a_size               : in  std_logic_vector(1 downto 0);
-    s_tl_a_source             : in  std_logic_vector(3 downto 0);
-    s_tl_a_address            : in  std_logic_vector(31 downto 0);
-    s_tl_a_mask               : in  std_logic_vector(3 downto 0);
-    s_tl_a_data               : in  std_logic_vector(31 downto 0);
-    s_tl_a_corrupt            : in  std_logic;
-    s_tl_d_valid              : out std_logic;
-    s_tl_d_ready              : in  std_logic;
-    s_tl_d_opcode             : out std_logic_vector(2 downto 0);
-    s_tl_d_param              : out std_logic_vector(1 downto 0);
-    s_tl_d_size               : out std_logic_vector(1 downto 0);
-    s_tl_d_source             : out std_logic_vector(3 downto 0);
-    s_tl_d_sink               : out std_logic;
-    s_tl_d_denied             : out std_logic;
-    s_tl_d_data               : out std_logic_vector(31 downto 0);
-    s_tl_d_corrupt            : out std_logic
+    s_tl_a_valid   : in    std_logic;
+    s_tl_a_ready   : out   std_logic;
+    s_tl_a_opcode  : in    std_logic_vector(2 downto 0);
+    s_tl_a_param   : in    std_logic_vector(2 downto 0);
+    s_tl_a_size    : in    std_logic_vector(1 downto 0);
+    s_tl_a_source  : in    std_logic_vector(3 downto 0);
+    s_tl_a_address : in    std_logic_vector(31 downto 0);
+    s_tl_a_mask    : in    std_logic_vector(3 downto 0);
+    s_tl_a_data    : in    std_logic_vector(31 downto 0);
+    s_tl_a_corrupt : in    std_logic;
+    s_tl_d_valid   : out   std_logic;
+    s_tl_d_ready   : in    std_logic;
+    s_tl_d_opcode  : out   std_logic_vector(2 downto 0);
+    s_tl_d_param   : out   std_logic_vector(1 downto 0);
+    s_tl_d_size    : out   std_logic_vector(1 downto 0);
+    s_tl_d_source  : out   std_logic_vector(3 downto 0);
+    s_tl_d_sink    : out   std_logic;
+    s_tl_d_denied  : out   std_logic;
+    s_tl_d_data    : out   std_logic_vector(31 downto 0);
+    s_tl_d_corrupt : out   std_logic
   );
 end entity peripheral_gpio_tl_vhdl;
 
+-- Connect the fixed IP interface to the parameterized register bank.
+
 architecture rtl of peripheral_gpio_tl_vhdl is
+
 begin
 
+  -- Map the packaged bus and pad connections to the GPIO core.
   u_peripheral : entity work.peripheral_gpio_tl
     port map (
-      clk                       => clk,
-      rst_n                     => rst_n,
-      a_valid                   => s_tl_a_valid,
-      a_ready                   => s_tl_a_ready,
-      a_opcode                  => s_tl_a_opcode,
-      a_param                   => s_tl_a_param,
-      a_size                    => s_tl_a_size,
-      a_source                  => s_tl_a_source,
-      a_address                 => s_tl_a_address,
-      a_mask                    => s_tl_a_mask,
-      a_data                    => s_tl_a_data,
-      a_corrupt                 => s_tl_a_corrupt,
-      d_valid                   => s_tl_d_valid,
-      d_ready                   => s_tl_d_ready,
-      d_opcode                  => s_tl_d_opcode,
-      d_param                   => s_tl_d_param,
-      d_size                    => s_tl_d_size,
-      d_source                  => s_tl_d_source,
-      d_sink                    => s_tl_d_sink,
-      d_denied                  => s_tl_d_denied,
-      d_data                    => s_tl_d_data,
-      d_corrupt                 => s_tl_d_corrupt,
-      irq_o                     => irq_o,
-      gpio_i                    => gpio_i,
-      gpio_o                    => gpio_o,
-      gpio_oe                   => gpio_oe
+      clk       => clk,
+      rst_n     => rst_n,
+      a_valid   => s_tl_a_valid,
+      a_ready   => s_tl_a_ready,
+      a_opcode  => s_tl_a_opcode,
+      a_param   => s_tl_a_param,
+      a_size    => s_tl_a_size,
+      a_source  => s_tl_a_source,
+      a_address => s_tl_a_address,
+      a_mask    => s_tl_a_mask,
+      a_data    => s_tl_a_data,
+      a_corrupt => s_tl_a_corrupt,
+      d_valid   => s_tl_d_valid,
+      d_ready   => s_tl_d_ready,
+      d_opcode  => s_tl_d_opcode,
+      d_param   => s_tl_d_param,
+      d_size    => s_tl_d_size,
+      d_source  => s_tl_d_source,
+      d_sink    => s_tl_d_sink,
+      d_denied  => s_tl_d_denied,
+      d_data    => s_tl_d_data,
+      d_corrupt => s_tl_d_corrupt,
+      irq_o     => irq_o,
+      gpio_i    => gpio_i,
+      gpio_o    => gpio_o,
+      gpio_oe   => gpio_oe
     );
 
 end architecture rtl;

@@ -40,36 +40,40 @@
 
 import peripheral_ahb4_pkg::*;
 
+// Provide initial levels for the AHB4 master outputs.
 module peripheral_bfm_master_ahb4 #(
+  // Set the widths of the AHB4 interface fields.
   parameter HADDR_SIZE = 32,
   parameter HDATA_SIZE = 32
 ) (
-  input  wire                      HRESETn,
-  input  wire                      HCLK,
-  output reg                       HSEL,
-  output reg  [HADDR_SIZE-1:0]     HADDR,
-  output reg  [HDATA_SIZE-1:0]     HWDATA,
-  input  wire [HDATA_SIZE-1:0]     HRDATA,
-  output reg                       HWRITE,
-  output reg  [2:0]                HSIZE,
-  output reg  [2:0]                HBURST,
-  output reg  [3:0]                HPROT,
-  output reg  [1:0]                HTRANS,
-  output reg                       HMASTLOCK,
-  input  wire                      HREADY,
-  input  wire                      HRESP
+  // AHB4 clock, reset and bus signals.
+  input  wire                  hresetn,
+  input  wire                  hclk,
+  output reg                   hsel,
+  output reg  [HADDR_SIZE-1:0] haddr,
+  output reg  [HDATA_SIZE-1:0] hwdata,
+  input  wire [HDATA_SIZE-1:0] hrdata,
+  output reg                   hwrite,
+  output reg  [           2:0] hsize,
+  output reg  [           2:0] hburst,
+  output reg  [           3:0] hprot,
+  output reg  [           1:0] htrans,
+  output reg                   hmastlock,
+  input  wire                  hready,
+  input  wire                  hresp
 );
 
-  initial begin
-    HSEL = '0;
-    HADDR = '0;
-    HWDATA = '0;
-    HWRITE = '0;
-    HSIZE = '0;
-    HBURST = '0;
-    HPROT = '0;
-    HTRANS = '0;
-    HMASTLOCK = '0;
+  // Initialize all driven outputs at time zero.
+  initial begin : p_initialize_bus
+    hsel      = '0;
+    haddr     = '0;
+    hwdata    = '0;
+    hwrite    = '0;
+    hsize     = '0;
+    hburst    = '0;
+    hprot     = '0;
+    htrans    = '0;
+    hmastlock = '0;
   end
 
 endmodule  // peripheral_bfm_master_ahb4

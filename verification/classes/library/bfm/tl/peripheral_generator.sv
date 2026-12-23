@@ -38,16 +38,24 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Queue TileLink write and read transactions for the driver.
 class peripheral_generator;
+
+  // Request queue and number of write and read pairs.
   int count;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver);
+  // Connect the generator to the request mailbox.
+  function new(
+    /* Requests for the driver. */ mailbox#(peripheral_transaction) generator_to_driver);
     this.generator_to_driver = generator_to_driver;
   endfunction
 
+  // Issue write and read pairs, followed by a boundary case.
   task run();
-    peripheral_transaction wr_tr, rd_tr;
+    // Transaction handles and stimulus data for write and read pairs.
+    peripheral_transaction wr_tr;
+    peripheral_transaction rd_tr;
     // Directed + constrained-random write/read pairs
     for (int i = 0; i < count; i++) begin
       wr_tr = new();
@@ -56,7 +64,7 @@ class peripheral_generator;
       wr_tr.strb     = (i == 0) ? 4'b1111 : ((i == 1) ? 4'b0101 : 4'b1111);
       generator_to_driver.put(wr_tr);
 
-      rd_tr = new();
+      rd_tr          = new();
       rd_tr.addr     = wr_tr.addr;
       rd_tr.wdata    = '0;
       rd_tr.strb     = 4'b1111;
@@ -64,7 +72,7 @@ class peripheral_generator;
       generator_to_driver.put(rd_tr);
     end
     // Out-of-range / unselected check
-    rd_tr = new();
+    rd_tr          = new();
     rd_tr.addr     = 32'h0000_0400;
     rd_tr.wdata    = '0;
     rd_tr.strb     = 4'b1111;

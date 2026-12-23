@@ -38,30 +38,46 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Queue TileLink write and read transactions for the driver.
 class peripheral_generator;
+
+  // Writable GPIO registers in byte address order.
+  localparam logic [31:0] MODE_ADDR = 32'h0000_0000;
+  localparam logic [31:0] DIR_ADDR = 32'h0000_0004;
+  localparam logic [31:0] OUT_ADDR = 32'h0000_0008;
+  localparam logic [31:0] TYPE_ADDR = 32'h0000_0010;
+  localparam logic [31:0] LVL0_ADDR = 32'h0000_0014;
+  localparam logic [31:0] LVL1_ADDR = 32'h0000_0018;
+  localparam logic [31:0] IRQ_ADDR = 32'h0000_0020;
+
+  // Request queue and number of write and read pairs.
   mailbox #(peripheral_transaction) generator_to_driver;
   int count;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver);
+  // Connect the generator to the request mailbox.
+  function new(
+    /* Requests for the driver. */ mailbox#(peripheral_transaction) generator_to_driver);
     this.generator_to_driver = generator_to_driver;
-    this.count = 8;
+    this.count               = 8;
   endfunction
 
+  // Issue write and read pairs, followed by a boundary case.
   task run();
+    // Transaction handles and stimulus data for write and read pairs.
     peripheral_transaction tr;
-    logic [31:0] rw_addrs [0:6] = '{ 32'h0000_0000, 32'h0000_0004, 32'h0000_0008, 32'h0000_0010, 32'h0000_0014, 32'h0000_0018, 32'h0000_0020 };
+    logic [31:0] rw_addrs[0:6] = '{MODE_ADDR, DIR_ADDR, OUT_ADDR, TYPE_ADDR, LVL0_ADDR, LVL1_ADDR, IRQ_ADDR};
     logic [31:0] target;
 
     for (int i = 0; i < count; i++) begin
-      target = rw_addrs[i % 7];
-      tr = new();
+      target      = rw_addrs[i%7];
+      tr          = new();
       tr.is_write = 1'b1;
       tr.addr     = target;
       tr.strb     = (i % 3 == 0) ? 4'b1111 : ((i % 3 == 1) ? 4'b0101 : 4'b0011);
       tr.wdata    = 32'h1357_2468 ^ (32'(i) * 32'h0101_0101);
       generator_to_driver.put(tr);
 
-      tr = new();
+      tr          = new();
       tr.is_write = 1'b0;
       tr.addr     = target;
       tr.strb     = 4'b1111;
@@ -70,7 +86,7 @@ class peripheral_generator;
     end
 
     // Corner / error / out-of-range transaction
-    tr = new();
+    tr          = new();
     tr.is_write = 1'b0;
     tr.addr     = 32'h0000_0400;
     tr.strb     = 4'b1111;

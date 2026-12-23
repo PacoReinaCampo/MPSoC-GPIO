@@ -43,34 +43,45 @@ import uvm_pkg::*;
 
 `include "peripheral_model.sv"
 
-module peripheral_uvm_testbench;
+// Connect the APB4 GPIO to the test interface and simulation clock.
+module peripheral_uvm_tb;
+
+  // The two-state clock starts low.
   bit pclk;
-  always #5 pclk = ~pclk;
 
-  peripheral_design_if vif (pclk);
+  // Toggle every five simulation time units for a ten-unit clock period.
+  always begin : p_bus_clock
+    #5 pclk = ~pclk;
+  end
 
-  peripheral_design dut (
-    .pclk    (vif.pclk),
-    .presetn (vif.presetn),
-    .psel    (vif.psel),
-    .penable (vif.penable),
-    .paddr   (vif.paddr),
-    .pwrite  (vif.pwrite),
-    .pstrb   (vif.pstrb),
-    .pwdata  (vif.pwdata),
-    .prdata  (vif.prdata),
-    .pready  (vif.pready),
-    .pslverr (vif.pslverr),
-    .irq_o   (vif.irq_o),
-    .gpio_i  (vif.gpio_i),
-    .gpio_o  (vif.gpio_o),
-    .gpio_oe (vif.gpio_oe)
+  // Distribute the generated clock to the shared bus interface.
+  peripheral_design_if u_bus (pclk);
+
+  // Connect the APB4 GPIO to the test signals.
+  peripheral_design u_design (
+    .pclk   (u_bus.pclk),
+    .presetn(u_bus.presetn),
+    .psel   (u_bus.psel),
+    .penable(u_bus.penable),
+    .paddr  (u_bus.paddr),
+    .pwrite (u_bus.pwrite),
+    .pstrb  (u_bus.pstrb),
+    .pwdata (u_bus.pwdata),
+    .prdata (u_bus.prdata),
+    .pready (u_bus.pready),
+    .pslverr(u_bus.pslverr),
+    .irq_o  (u_bus.irq_o),
+    .gpio_i (u_bus.gpio_i),
+    .gpio_o (u_bus.gpio_o),
+    .gpio_oe(u_bus.gpio_oe)
   );
 
-  initial begin
-    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", vif);
+  // Publish the bus interface before UVM builds the test hierarchy.
+  initial begin : p_uvm_test
+    // Publish the concrete interface instance under the key used by the driver and monitor.
+    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", u_bus);
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_uvm_testbench);
+    $dumpvars(0, peripheral_uvm_tb);
     run_test("peripheral_uvm_test");
   end
 endmodule

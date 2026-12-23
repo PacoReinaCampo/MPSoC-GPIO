@@ -38,28 +38,39 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture AXI4 transfers and forward observations to the scoreboard.
 class peripheral_uvm_monitor extends uvm_monitor;
   `uvm_component_utils(peripheral_uvm_monitor)
+
+  // Observed interface and destination for sampled transfers.
   virtual peripheral_design_if vif;
   uvm_analysis_port #(peripheral_uvm_sequence_item) item_collect_port;
 
-  function new(string name = "monitor", uvm_component parent = null);
+  // Pass the component identity and parent to UVM.
+  function new(input string name = "monitor",  // UVM instance name.
+               input uvm_component parent = null);  // Parent in the UVM hierarchy.
     super.new(name, parent);
     item_collect_port = new("item_collect_port", this);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  // Retrieve the virtual interface from the test configuration.
+  function void build_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
       `uvm_fatal(get_type_name(), "Virtual interface not set")
   endfunction
 
-  task run_phase(uvm_phase phase);
+  // Publish observed bus activity for independent checking.
+  task run_phase(
+    /* Current UVM phase. */ uvm_phase phase);
+    // Capture the transfer fields needed to reconstruct a transaction.
     peripheral_uvm_sequence_item obs;
     forever begin
       @(posedge vif.aclk);
       if (vif.aresetn) begin
         if (vif.awvalid && vif.awready) begin
+          // Capture the transfer fields needed to reconstruct a transaction.
           logic [31:0] cap_addr;
           logic [31:0] cap_wdata;
           logic [ 3:0] cap_wstrb;
@@ -70,7 +81,7 @@ class peripheral_uvm_monitor extends uvm_monitor;
           cap_wstrb = vif.wstrb;
           @(posedge vif.aclk);
           while (!(vif.bvalid && vif.bready)) @(posedge vif.aclk);
-          obs = peripheral_uvm_sequence_item::type_id::create("obs");
+          obs          = peripheral_uvm_sequence_item::type_id::create("obs");
           obs.addr     = cap_addr;
           obs.is_write = 1'b1;
           obs.strb     = cap_wstrb;
@@ -79,11 +90,12 @@ class peripheral_uvm_monitor extends uvm_monitor;
           obs.err      = (vif.bresp != AXI_RESPONSE_OKAY);
           item_collect_port.write(obs);
         end else if (vif.arvalid && vif.arready) begin
+          // Capture the transfer fields needed to reconstruct a transaction.
           logic [31:0] cap_addr;
           cap_addr = vif.araddr;
           @(posedge vif.aclk);
           while (!(vif.rvalid && vif.rready)) @(posedge vif.aclk);
-          obs = peripheral_uvm_sequence_item::type_id::create("obs");
+          obs          = peripheral_uvm_sequence_item::type_id::create("obs");
           obs.addr     = cap_addr;
           obs.is_write = 1'b0;
           obs.strb     = 4'b1111;

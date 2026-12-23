@@ -116,7 +116,7 @@
         <spirit:parameters>
           <spirit:parameter>
             <spirit:name>viewChecksum</spirit:name>
-            <spirit:value>c06afc8b</spirit:value>
+            <spirit:value>30c87223</spirit:value>
           </spirit:parameter>
         </spirit:parameters>
       </spirit:view>
@@ -132,7 +132,7 @@
         <spirit:parameters>
           <spirit:parameter>
             <spirit:name>viewChecksum</spirit:name>
-            <spirit:value>c06afc8b</spirit:value>
+            <spirit:value>30c87223</spirit:value>
           </spirit:parameter>
         </spirit:parameters>
       </spirit:view>
@@ -739,7 +739,7 @@
       <spirit:file>
         <spirit:name>src/peripheral_gpio_bb_verilog.v</spirit:name>
         <spirit:fileType>verilogSource</spirit:fileType>
-        <spirit:userFileType>CHECKSUM_87b62b74</spirit:userFileType>
+        <spirit:userFileType>CHECKSUM_a759d025</spirit:userFileType>
       </spirit:file>
     </spirit:fileSet>
     <spirit:fileSet>
@@ -801,7 +801,7 @@
     <xilinx:packagingInfo>
       <xilinx:xilinxVersion>2022.2</xilinx:xilinxVersion>
       <xilinx:checksum xilinx:scope="busInterfaces" xilinx:value="1fbd8124"/>
-      <xilinx:checksum xilinx:scope="fileGroups" xilinx:value="35b612e7"/>
+      <xilinx:checksum xilinx:scope="fileGroups" xilinx:value="8159e841"/>
       <xilinx:checksum xilinx:scope="ports" xilinx:value="c5669e8b"/>
       <xilinx:checksum xilinx:scope="parameters" xilinx:value="d9a04fec"/>
     </xilinx:packagingInfo>

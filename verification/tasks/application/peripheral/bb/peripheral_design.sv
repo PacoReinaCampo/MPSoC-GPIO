@@ -40,14 +40,18 @@
 
 import peripheral_bb_pkg::*;
 
+// Expose the Backbone GPIO signals to the testbench.
 module peripheral_design (
+  // Clock and reset for bus transfers.
   input  logic        mclk,
   input  logic        puc_rst,
+  // Backbone request and response signals.
   input  logic [13:0] per_addr,
   input  logic [15:0] per_din,
   input  logic        per_en,
   input  logic [ 1:0] per_we,
   output logic [15:0] per_dout,
+  // GPIO pin data, direction controls and interrupt status.
   input  logic [ 7:0] p1_din,
   input  logic [ 7:0] p2_din,
   input  logic [ 7:0] p3_din,
@@ -77,41 +81,43 @@ module peripheral_design (
   output logic        irq_port1,
   output logic        irq_port2
 );
+
+  // Pass the testbench bus and GPIO pins through to the peripheral.
   peripheral_gpio_bb u_dut (
-    .irq_port1  (irq_port1),
-    .irq_port2  (irq_port2),
-    .p1_dout    (p1_dout),
-    .p1_dout_en (p1_dout_en),
-    .p1_sel     (p1_sel),
-    .p2_dout    (p2_dout),
-    .p2_dout_en (p2_dout_en),
-    .p2_sel     (p2_sel),
-    .p3_dout    (p3_dout),
-    .p3_dout_en (p3_dout_en),
-    .p3_sel     (p3_sel),
-    .p4_dout    (p4_dout),
-    .p4_dout_en (p4_dout_en),
-    .p4_sel     (p4_sel),
-    .p5_dout    (p5_dout),
-    .p5_dout_en (p5_dout_en),
-    .p5_sel     (p5_sel),
-    .p6_dout    (p6_dout),
-    .p6_dout_en (p6_dout_en),
-    .p6_sel     (p6_sel),
-    .per_dout   (per_dout),
-    .p1dir      (p1dir),
-    .p1ifg      (p1ifg),
-    .mclk       (mclk),
-    .p1_din     (p1_din),
-    .p2_din     (p2_din),
-    .p3_din     (p3_din),
-    .p4_din     (p4_din),
-    .p5_din     (p5_din),
-    .p6_din     (p6_din),
-    .per_addr   (per_addr),
-    .per_din    (per_din),
-    .per_en     (per_en),
-    .per_we     (per_we),
-    .puc_rst    (puc_rst)
+    .irq_port1 (irq_port1),
+    .irq_port2 (irq_port2),
+    .p1_dout   (p1_dout),
+    .p1_dout_en(p1_dout_en),
+    .p1_sel    (p1_sel),
+    .p2_dout   (p2_dout),
+    .p2_dout_en(p2_dout_en),
+    .p2_sel    (p2_sel),
+    .p3_dout   (p3_dout),
+    .p3_dout_en(p3_dout_en),
+    .p3_sel    (p3_sel),
+    .p4_dout   (p4_dout),
+    .p4_dout_en(p4_dout_en),
+    .p4_sel    (p4_sel),
+    .p5_dout   (p5_dout),
+    .p5_dout_en(p5_dout_en),
+    .p5_sel    (p5_sel),
+    .p6_dout   (p6_dout),
+    .p6_dout_en(p6_dout_en),
+    .p6_sel    (p6_sel),
+    .per_dout  (per_dout),
+    .p1dir     (p1dir),
+    .p1ifg     (p1ifg),
+    .mclk      (mclk),
+    .p1_din    (p1_din),
+    .p2_din    (p2_din),
+    .p3_din    (p3_din),
+    .p4_din    (p4_din),
+    .p5_din    (p5_din),
+    .p6_din    (p6_din),
+    .per_addr  (per_addr),
+    .per_din   (per_din),
+    .per_en    (per_en),
+    .per_we    (per_we),
+    .puc_rst   (puc_rst)
   );
 endmodule

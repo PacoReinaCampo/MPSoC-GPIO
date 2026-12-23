@@ -38,10 +38,16 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share AXI4 timing and transfer signals between the testbench and the AXI4 slave model.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic aclk
 );
-  logic        aresetn;
+
+  // Active-low reset shared by the five AXI4 channels.
+  logic aresetn;
+
+  // Write address and burst attributes.
   logic [ 3:0] awid;
   logic [31:0] awaddr;
   logic [ 7:0] awlen;
@@ -54,15 +60,21 @@ interface peripheral_design_if (
   logic [ 3:0] awregion;
   logic        awvalid;
   logic        awready;
+
+  // Write payload, byte enables and final beat marker.
   logic [31:0] wdata;
   logic [ 3:0] wstrb;
   logic        wlast;
   logic        wvalid;
   logic        wready;
-  logic [ 3:0] bid;
-  logic [ 1:0] bresp;
-  logic        bvalid;
-  logic        bready;
+
+  // Write response and completion handshake.
+  logic [3:0] bid;
+  logic [1:0] bresp;
+  logic       bvalid;
+  logic       bready;
+
+  // Read address and burst attributes.
   logic [ 3:0] arid;
   logic [31:0] araddr;
   logic [ 7:0] arlen;
@@ -75,6 +87,8 @@ interface peripheral_design_if (
   logic [ 3:0] arregion;
   logic        arvalid;
   logic        arready;
+
+  // Read data, status and final beat marker.
   logic [ 3:0] rid;
   logic [31:0] rdata;
   logic [ 1:0] rresp;

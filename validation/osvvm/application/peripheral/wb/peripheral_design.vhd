@@ -39,63 +39,73 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_wb_pkg.all;
 
+-- Publish the Wishbone GPIO controller component interface.
 package peripheral_osvvm_design_pkg is
 
   component peripheral_osvvm_design is
     port (
-    wb_clk_i    : in  std_logic;
-    wb_rst_i    : in  std_logic;
-    wb_cyc_i    : in  std_logic;
-    wb_adr_i    : in  std_logic_vector(7 downto 0);
-    wb_dat_i    : in  std_logic_vector(31 downto 0);
-    wb_sel_i    : in  std_logic_vector(3 downto 0);
-    wb_we_i     : in  std_logic;
-    wb_stb_i    : in  std_logic;
-    wb_dat_o    : out std_logic_vector(31 downto 0);
-    wb_ack_o    : out std_logic;
-    wb_err_o    : out std_logic;
-    wb_inta_o   : out std_logic;
-    aux_i       : in  std_logic_vector(31 downto 0);
-    ext_pad_i   : in  std_logic_vector(31 downto 0);
-    ext_pad_o   : out std_logic_vector(31 downto 0);
-    ext_padoe_o : out std_logic_vector(31 downto 0)
+      -- Wishbone clock, reset and bus signals.
+      wb_clk_i    : in    std_logic;
+      wb_rst_i    : in    std_logic;
+      wb_cyc_i    : in    std_logic;
+      wb_adr_i    : in    std_logic_vector(7 downto 0);
+      wb_dat_i    : in    std_logic_vector(31 downto 0);
+      wb_sel_i    : in    std_logic_vector(3 downto 0);
+      wb_we_i     : in    std_logic;
+      wb_stb_i    : in    std_logic;
+      wb_dat_o    : out   std_logic_vector(31 downto 0);
+      wb_ack_o    : out   std_logic;
+      wb_err_o    : out   std_logic;
+      wb_inta_o   : out   std_logic;
+      aux_i       : in    std_logic_vector(31 downto 0);
+      ext_pad_i   : in    std_logic_vector(31 downto 0);
+      ext_pad_o   : out   std_logic_vector(31 downto 0);
+      ext_padoe_o : out   std_logic_vector(31 downto 0)
     );
   end component peripheral_osvvm_design;
 
 end package peripheral_osvvm_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_wb_pkg.all;
+
+-- Expose the Wishbone GPIO controller to the testbench.
 
 entity peripheral_osvvm_design is
   port (
-    wb_clk_i    : in  std_logic;
-    wb_rst_i    : in  std_logic;
-    wb_cyc_i    : in  std_logic;
-    wb_adr_i    : in  std_logic_vector(7 downto 0);
-    wb_dat_i    : in  std_logic_vector(31 downto 0);
-    wb_sel_i    : in  std_logic_vector(3 downto 0);
-    wb_we_i     : in  std_logic;
-    wb_stb_i    : in  std_logic;
-    wb_dat_o    : out std_logic_vector(31 downto 0);
-    wb_ack_o    : out std_logic;
-    wb_err_o    : out std_logic;
-    wb_inta_o   : out std_logic;
-    aux_i       : in  std_logic_vector(31 downto 0);
-    ext_pad_i   : in  std_logic_vector(31 downto 0);
-    ext_pad_o   : out std_logic_vector(31 downto 0);
-    ext_padoe_o : out std_logic_vector(31 downto 0)
+    -- Wishbone clock, reset and bus signals.
+    wb_clk_i    : in    std_logic;
+    wb_rst_i    : in    std_logic;
+    wb_cyc_i    : in    std_logic;
+    wb_adr_i    : in    std_logic_vector(7 downto 0);
+    wb_dat_i    : in    std_logic_vector(31 downto 0);
+    wb_sel_i    : in    std_logic_vector(3 downto 0);
+    wb_we_i     : in    std_logic;
+    wb_stb_i    : in    std_logic;
+    wb_dat_o    : out   std_logic_vector(31 downto 0);
+    wb_ack_o    : out   std_logic;
+    wb_err_o    : out   std_logic;
+    wb_inta_o   : out   std_logic;
+    aux_i       : in    std_logic_vector(31 downto 0);
+    ext_pad_i   : in    std_logic_vector(31 downto 0);
+    ext_pad_o   : out   std_logic_vector(31 downto 0);
+    ext_padoe_o : out   std_logic_vector(31 downto 0)
   );
 end entity peripheral_osvvm_design;
 
+-- Connect the GPIO core using the verification bus widths.
+
 architecture rtl of peripheral_osvvm_design is
+
 begin
+
+  -- Connect the design under test to the bus signals.
   u_dut : entity work.peripheral_gpio_wb
     generic map (
       WB_DATA_WIDTH         => 32,
@@ -123,4 +133,5 @@ begin
       ext_pad_o   => ext_pad_o,
       ext_padoe_o => ext_padoe_o
     );
+
 end architecture rtl;

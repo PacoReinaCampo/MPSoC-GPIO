@@ -42,54 +42,64 @@
 
 import peripheral_bb_pkg::*;
 
-module peripheral_testbench;
+// Connect the Backbone GPIO to the test interface and simulation clock.
+module peripheral_tb;
+
+  // The two-state clock starts low.
   bit mclk;
-  always #5 mclk = ~mclk;
 
-  peripheral_design_if vif (mclk);
+  // Toggle every five simulation time units for a ten-unit clock period.
+  always begin : p_bus_clock
+    #5 mclk = ~mclk;
+  end
 
-  peripheral_design dut (
-    .mclk       (vif.mclk),
-    .puc_rst    (vif.puc_rst),
-    .per_addr   (vif.per_addr),
-    .per_din    (vif.per_din),
-    .per_en     (vif.per_en),
-    .per_we     (vif.per_we),
-    .per_dout   (vif.per_dout),
-    .p1_din     (vif.p1_din),
-    .p2_din     (vif.p2_din),
-    .p3_din     (vif.p3_din),
-    .p4_din     (vif.p4_din),
-    .p5_din     (vif.p5_din),
-    .p6_din     (vif.p6_din),
-    .p1_dout    (vif.p1_dout),
-    .p1_dout_en (vif.p1_dout_en),
-    .p1_sel     (vif.p1_sel),
-    .p2_dout    (vif.p2_dout),
-    .p2_dout_en (vif.p2_dout_en),
-    .p2_sel     (vif.p2_sel),
-    .p3_dout    (vif.p3_dout),
-    .p3_dout_en (vif.p3_dout_en),
-    .p3_sel     (vif.p3_sel),
-    .p4_dout    (vif.p4_dout),
-    .p4_dout_en (vif.p4_dout_en),
-    .p4_sel     (vif.p4_sel),
-    .p5_dout    (vif.p5_dout),
-    .p5_dout_en (vif.p5_dout_en),
-    .p5_sel     (vif.p5_sel),
-    .p6_dout    (vif.p6_dout),
-    .p6_dout_en (vif.p6_dout_en),
-    .p6_sel     (vif.p6_sel),
-    .p1dir      (vif.p1dir),
-    .p1ifg      (vif.p1ifg),
-    .irq_port1  (vif.irq_port1),
-    .irq_port2  (vif.irq_port2)
+  // Distribute the generated clock to the shared bus interface.
+  peripheral_design_if u_bus (mclk);
+
+  // Connect the Backbone GPIO to the test signals.
+  peripheral_design u_design (
+    .mclk      (u_bus.mclk),
+    .puc_rst   (u_bus.puc_rst),
+    .per_addr  (u_bus.per_addr),
+    .per_din   (u_bus.per_din),
+    .per_en    (u_bus.per_en),
+    .per_we    (u_bus.per_we),
+    .per_dout  (u_bus.per_dout),
+    .p1_din    (u_bus.p1_din),
+    .p2_din    (u_bus.p2_din),
+    .p3_din    (u_bus.p3_din),
+    .p4_din    (u_bus.p4_din),
+    .p5_din    (u_bus.p5_din),
+    .p6_din    (u_bus.p6_din),
+    .p1_dout   (u_bus.p1_dout),
+    .p1_dout_en(u_bus.p1_dout_en),
+    .p1_sel    (u_bus.p1_sel),
+    .p2_dout   (u_bus.p2_dout),
+    .p2_dout_en(u_bus.p2_dout_en),
+    .p2_sel    (u_bus.p2_sel),
+    .p3_dout   (u_bus.p3_dout),
+    .p3_dout_en(u_bus.p3_dout_en),
+    .p3_sel    (u_bus.p3_sel),
+    .p4_dout   (u_bus.p4_dout),
+    .p4_dout_en(u_bus.p4_dout_en),
+    .p4_sel    (u_bus.p4_sel),
+    .p5_dout   (u_bus.p5_dout),
+    .p5_dout_en(u_bus.p5_dout_en),
+    .p5_sel    (u_bus.p5_sel),
+    .p6_dout   (u_bus.p6_dout),
+    .p6_dout_en(u_bus.p6_dout_en),
+    .p6_sel    (u_bus.p6_sel),
+    .p1dir     (u_bus.p1dir),
+    .p1ifg     (u_bus.p1ifg),
+    .irq_port1 (u_bus.irq_port1),
+    .irq_port2 (u_bus.irq_port2)
   );
 
-  initial begin
+  // Record the bus trace and execute the interface stimulus.
+  initial begin : p_directed_test
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
-    vif.run();
+    $dumpvars(0, peripheral_tb);
+    u_bus.run();
     $display("Peripheral tasks BB GPIO PASS");
     $finish;
   end

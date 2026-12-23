@@ -38,9 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share APB4 timing and transfer signals between the testbench and the APB4 GPIO.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic pclk
 );
+
+  // APB4 transfer signals.
   logic                    presetn;
   logic                    psel;
   logic                    penable;
@@ -51,6 +55,8 @@ interface peripheral_design_if (
   logic [PDATA_SIZE  -1:0] prdata;
   logic                    pready;
   logic                    pslverr;
+
+  // GPIO pin data, direction controls and interrupt status.
   logic                    irq_o;
   logic [PDATA_SIZE  -1:0] gpio_i;
   logic [PDATA_SIZE  -1:0] gpio_o;

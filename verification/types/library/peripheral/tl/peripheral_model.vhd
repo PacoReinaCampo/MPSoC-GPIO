@@ -39,117 +39,139 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_tl_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_tl_pkg.all;
 
+-- Publish the TileLink GPIO controller reference interface.
 package peripheral_types_model_pkg is
 
   component peripheral_types_model is
     port (
-    clk       : in  std_logic;
-    rst_n     : in  std_logic;
-    a_valid   : in  std_logic;
-    a_ready   : out std_logic;
-    a_opcode  : in  std_logic_vector(2 downto 0);
-    a_param   : in  std_logic_vector(2 downto 0);
-    a_size    : in  std_logic_vector(TL_SIZE_WIDTH-1 downto 0);
-    a_source  : in  std_logic_vector(TL_SOURCE_WIDTH-1 downto 0);
-    a_address : in  std_logic_vector(TL_ADDR_WIDTH-1 downto 0);
-    a_mask    : in  std_logic_vector(TL_MASK_WIDTH-1 downto 0);
-    a_data    : in  std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    a_corrupt : in  std_logic;
-    d_valid   : out std_logic;
-    d_ready   : in  std_logic;
-    d_opcode  : out std_logic_vector(2 downto 0);
-    d_param   : out std_logic_vector(1 downto 0);
-    d_size    : out std_logic_vector(TL_SIZE_WIDTH-1 downto 0);
-    d_source  : out std_logic_vector(TL_SOURCE_WIDTH-1 downto 0);
-    d_sink    : out std_logic;
-    d_denied  : out std_logic;
-    d_data    : out std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    d_corrupt : out std_logic;
-    irq_o     : out std_logic;
-    gpio_i    : in  std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    gpio_o    : out std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    gpio_oe   : out std_logic_vector(TL_DATA_WIDTH-1 downto 0)
+      -- TileLink clock, reset and transfer signals.
+      clk       : in    std_logic;
+      rst_n     : in    std_logic;
+      a_valid   : in    std_logic;
+      a_ready   : out   std_logic;
+      a_opcode  : in    std_logic_vector(2 downto 0);
+      a_param   : in    std_logic_vector(2 downto 0);
+      a_size    : in    std_logic_vector(TL_SIZE_WIDTH - 1 downto 0);
+      a_source  : in    std_logic_vector(TL_SOURCE_WIDTH - 1 downto 0);
+      a_address : in    std_logic_vector(TL_ADDR_WIDTH - 1 downto 0);
+      a_mask    : in    std_logic_vector(TL_MASK_WIDTH - 1 downto 0);
+      a_data    : in    std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+      a_corrupt : in    std_logic;
+      d_valid   : out   std_logic;
+      d_ready   : in    std_logic;
+      d_opcode  : out   std_logic_vector(2 downto 0);
+      d_param   : out   std_logic_vector(1 downto 0);
+      d_size    : out   std_logic_vector(TL_SIZE_WIDTH - 1 downto 0);
+      d_source  : out   std_logic_vector(TL_SOURCE_WIDTH - 1 downto 0);
+      d_sink    : out   std_logic;
+      d_denied  : out   std_logic;
+      d_data    : out   std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+      d_corrupt : out   std_logic;
+      irq_o     : out   std_logic;
+      gpio_i    : in    std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+      gpio_o    : out   std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+      gpio_oe   : out   std_logic_vector(TL_DATA_WIDTH - 1 downto 0)
     );
   end component peripheral_types_model;
 
+  -- One directed transaction and its expected response.
+
   type bus_tx_t is record
+    -- Transfer parameters and expected result.
     is_write   : boolean;
-    addr       : std_logic_vector(TL_ADDR_WIDTH-1 downto 0);
-    mask       : std_logic_vector(TL_MASK_WIDTH-1 downto 0);
-    wdata      : std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    exp_data   : std_logic_vector(TL_DATA_WIDTH-1 downto 0);
+    addr       : std_logic_vector(TL_ADDR_WIDTH - 1 downto 0);
+    mask       : std_logic_vector(TL_MASK_WIDTH - 1 downto 0);
+    wdata      : std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+    exp_data   : std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
     exp_denied : std_logic;
   end record;
+
+  -- Sequence of directed bus transactions.
+
   type bus_cases_t is array (natural range <>) of bus_tx_t;
 
-  constant BUS_TEST_VECTOR : bus_cases_t(0 to 5) := (
-    (true,  x"00000004", "1111", x"0000FFFF", x"00000000", '0'),
-    (true,  x"00000008", "1111", x"12345678", x"00000000", '0'),
-    (false, x"00000008", "1111", x"00000000", x"12345678", '0'),
-    (true,  x"00000008", "0101", x"00AA00BB", x"00000000", '0'),
-    (false, x"00000008", "1111", x"00000000", x"12AA56BB", '0'),
-    (false, x"00000400", "1111", x"00000000", x"00000000", '1')
-  );
+  -- Ordered transfers and expected responses for the test sequence.
+  constant BUS_TEST_VECTOR : bus_cases_t(0 to 5) := ((true,  x"00000004", "1111", x"0000FFFF", x"00000000", '0'), (true,  x"00000008", "1111", x"12345678", x"00000000", '0'), (false, x"00000008", "1111", x"00000000", x"12345678", '0'), (true,  x"00000008", "0101", x"00AA00BB", x"00000000", '0'), (false, x"00000008", "1111", x"00000000", x"12AA56BB", '0'), (false, x"00000400", "1111", x"00000000", x"00000000", '1'));
 
 end package peripheral_types_model_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_tl_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_tl_pkg.all;
+
+-- Provide reference outputs for the TileLink GPIO controller checks.
 
 entity peripheral_types_model is
   port (
-    clk       : in  std_logic;
-    rst_n     : in  std_logic;
-    a_valid   : in  std_logic;
-    a_ready   : out std_logic;
-    a_opcode  : in  std_logic_vector(2 downto 0);
-    a_param   : in  std_logic_vector(2 downto 0);
-    a_size    : in  std_logic_vector(TL_SIZE_WIDTH-1 downto 0);
-    a_source  : in  std_logic_vector(TL_SOURCE_WIDTH-1 downto 0);
-    a_address : in  std_logic_vector(TL_ADDR_WIDTH-1 downto 0);
-    a_mask    : in  std_logic_vector(TL_MASK_WIDTH-1 downto 0);
-    a_data    : in  std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    a_corrupt : in  std_logic;
-    d_valid   : out std_logic;
-    d_ready   : in  std_logic;
-    d_opcode  : out std_logic_vector(2 downto 0);
-    d_param   : out std_logic_vector(1 downto 0);
-    d_size    : out std_logic_vector(TL_SIZE_WIDTH-1 downto 0);
-    d_source  : out std_logic_vector(TL_SOURCE_WIDTH-1 downto 0);
-    d_sink    : out std_logic;
-    d_denied  : out std_logic;
-    d_data    : out std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    d_corrupt : out std_logic;
-    irq_o     : out std_logic;
-    gpio_i    : in  std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    gpio_o    : out std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    gpio_oe   : out std_logic_vector(TL_DATA_WIDTH-1 downto 0)
+    -- TileLink clock, reset and transfer signals.
+    clk       : in    std_logic;
+    rst_n     : in    std_logic;
+    a_valid   : in    std_logic;
+    a_ready   : out   std_logic;
+    a_opcode  : in    std_logic_vector(2 downto 0);
+    a_param   : in    std_logic_vector(2 downto 0);
+    a_size    : in    std_logic_vector(TL_SIZE_WIDTH - 1 downto 0);
+    a_source  : in    std_logic_vector(TL_SOURCE_WIDTH - 1 downto 0);
+    a_address : in    std_logic_vector(TL_ADDR_WIDTH - 1 downto 0);
+    a_mask    : in    std_logic_vector(TL_MASK_WIDTH - 1 downto 0);
+    a_data    : in    std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+    a_corrupt : in    std_logic;
+    d_valid   : out   std_logic;
+    d_ready   : in    std_logic;
+    d_opcode  : out   std_logic_vector(2 downto 0);
+    d_param   : out   std_logic_vector(1 downto 0);
+    d_size    : out   std_logic_vector(TL_SIZE_WIDTH - 1 downto 0);
+    d_source  : out   std_logic_vector(TL_SOURCE_WIDTH - 1 downto 0);
+    d_sink    : out   std_logic;
+    d_denied  : out   std_logic;
+    d_data    : out   std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+    d_corrupt : out   std_logic;
+    irq_o     : out   std_logic;
+    gpio_i    : in    std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+    gpio_o    : out   std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+    gpio_oe   : out   std_logic_vector(TL_DATA_WIDTH - 1 downto 0)
   );
 end entity peripheral_types_model;
 
+-- Decode register accesses and update the pin and interrupt state.
+
 architecture rtl of peripheral_types_model is
-  type reg_file_t is array (0 to 8) of std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-  signal regs               : reg_file_t := (others => (others => '0'));
-  signal sync0, sync1, dly  : std_logic_vector(TL_DATA_WIDTH-1 downto 0) := (others => '0');
-  signal r_edge, f_edge     : std_logic_vector(TL_DATA_WIDTH-1 downto 0) := (others => '0');
-  signal d_valid_q          : std_logic := '0';
+
+  -- GPIO register words indexed by the decoded address.
+
+  type reg_file_t is array (0 to 8) of std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+
+  -- GPIO register bank and input history.
+  signal regs      : reg_file_t                                   := (others => (others => '0'));
+  signal sync0     : std_logic_vector(TL_DATA_WIDTH - 1 downto 0) := (others => '0');
+  signal sync1     : std_logic_vector(TL_DATA_WIDTH - 1 downto 0) := (others => '0');
+  signal dly       : std_logic_vector(TL_DATA_WIDTH - 1 downto 0) := (others => '0');
+  signal r_edge    : std_logic_vector(TL_DATA_WIDTH - 1 downto 0) := (others => '0');
+  signal f_edge    : std_logic_vector(TL_DATA_WIDTH - 1 downto 0) := (others => '0');
+  signal d_valid_q : std_logic                                    := '0';
+
 begin
+
   a_ready <= not d_valid_q;
   d_valid <= d_valid_q;
 
-  process (clk, rst_n)
+  -- Update register contents, pin outputs and interrupt status.
+  p_gpio_registers : process (clk, rst_n)
+
+    -- Register index and intermediate transfer values.
     variable idx_v : integer;
     variable oob_v : boolean;
-    variable tr_st : std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    variable val_v : std_logic_vector(TL_DATA_WIDTH-1 downto 0);
+    variable tr_st : std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+    variable val_v : std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
     variable irq_v : std_logic;
+
   begin
+
     if rst_n = '0' then
       regs      <= (others => (others => '0'));
       sync0     <= (others => '0');
@@ -158,7 +180,7 @@ begin
       r_edge    <= (others => '0');
       f_edge    <= (others => '0');
       d_valid_q <= '0';
-      d_opcode  <= TL_D_ACCESS_ACK;
+      d_opcode  <= OPCODE_TL_D_ACCESS_ACK;
       d_param   <= "00";
       d_size    <= (others => '0');
       d_source  <= (others => '0');
@@ -170,12 +192,15 @@ begin
       gpio_oe   <= (others => '0');
       irq_o     <= '0';
     elsif rising_edge(clk) then
-      for n in 0 to TL_DATA_WIDTH-1 loop
+
+      for n in 0 to TL_DATA_WIDTH - 1 loop
+
         if regs(4)(n) = '1' then
           tr_st(n) := (regs(5)(n) and f_edge(n)) or (regs(6)(n) and r_edge(n));
         else
           tr_st(n) := (regs(5)(n) and not regs(3)(n)) or (regs(6)(n) and regs(3)(n));
         end if;
+
       end loop;
 
       regs(7) <= regs(7) or tr_st;
@@ -186,7 +211,8 @@ begin
       r_edge  <= regs(3) and not dly;
       f_edge  <= dly and not regs(3);
 
-      for n in 0 to TL_DATA_WIDTH-1 loop
+      for n in 0 to TL_DATA_WIDTH - 1 loop
+
         if regs(0)(n) = '1' then
           gpio_o(n)  <= '0';
           gpio_oe(n) <= regs(1)(n) and not regs(2)(n);
@@ -194,12 +220,17 @@ begin
           gpio_o(n)  <= regs(2)(n);
           gpio_oe(n) <= regs(1)(n);
         end if;
+
       end loop;
 
       irq_v := '0';
-      for n in 0 to TL_DATA_WIDTH-1 loop
+
+      for n in 0 to TL_DATA_WIDTH - 1 loop
+
         irq_v := irq_v or (regs(8)(n) and regs(7)(n));
+
       end loop;
+
       irq_o <= irq_v;
 
       if d_valid_q = '1' and d_ready = '1' then
@@ -207,8 +238,8 @@ begin
       end if;
 
       if a_valid = '1' and d_valid_q = '0' then
-        idx_v := to_integer(unsigned(a_address(5 downto 2)));
-        oob_v := (a_address(TL_ADDR_WIDTH-1 downto 6) /= (TL_ADDR_WIDTH-1 downto 6 => '0')) or (idx_v > 8);
+        idx_v     := to_integer(unsigned(a_address(5 downto 2)));
+        oob_v     := (a_address(TL_ADDR_WIDTH - 1 downto 6) /= (TL_ADDR_WIDTH - 1 downto 6 => '0')) or (idx_v > 8);
         d_valid_q <= '1';
         d_param   <= "00";
         d_size    <= a_size;
@@ -216,8 +247,10 @@ begin
         d_sink    <= '0';
 
         case a_opcode is
-          when TL_A_PUT_FULL_DATA | TL_A_PUT_PARTIAL_DATA =>
-            d_opcode  <= TL_D_ACCESS_ACK;
+
+          when OPCODE_TL_A_PUT_FULL_DATA | OPCODE_TL_A_PUT_PARTIAL_DATA =>
+
+            d_opcode  <= OPCODE_TL_D_ACCESS_ACK;
             d_data    <= (others => '0');
             d_corrupt <= '0';
             if oob_v or a_corrupt = '1' then
@@ -226,26 +259,35 @@ begin
               d_denied <= '0';
               if idx_v = 7 then
                 val_v := regs(7);
-                for b in 0 to TL_MASK_WIDTH-1 loop
+
+                for b in 0 to TL_MASK_WIDTH - 1 loop
+
                   if a_mask(b) = '1' then
-                    val_v(8*b+7 downto 8*b) := regs(7)(8*b+7 downto 8*b) and not a_data(8*b+7 downto 8*b);
+                    val_v(8 * b + 7 downto 8 * b) := regs(7)(8 * b + 7 downto 8 * b) and not a_data(8 * b + 7 downto 8 * b);
                   end if;
+
                 end loop;
+
                 regs(7) <= val_v or tr_st;
               else
                 if idx_v = 3 then idx_v := 2; end if;
-                val_v := regs(idx_v);
-                for b in 0 to TL_MASK_WIDTH-1 loop
+                val_v                   := regs(idx_v);
+
+                for b in 0 to TL_MASK_WIDTH - 1 loop
+
                   if a_mask(b) = '1' then
-                    val_v(8*b+7 downto 8*b) := a_data(8*b+7 downto 8*b);
+                    val_v(8 * b + 7 downto 8 * b) := a_data(8 * b + 7 downto 8 * b);
                   end if;
+
                 end loop;
+
                 regs(idx_v) <= val_v;
               end if;
             end if;
 
-          when TL_A_GET =>
-            d_opcode <= TL_D_ACCESS_ACK_DATA;
+          when OPCODE_TL_A_GET =>
+
+            d_opcode <= OPCODE_TL_D_ACCESS_ACK_DATA;
             if oob_v or a_corrupt = '1' then
               d_denied  <= '1';
               d_corrupt <= '1';
@@ -257,12 +299,17 @@ begin
             end if;
 
           when others =>
-            d_opcode  <= TL_D_ACCESS_ACK;
+
+            d_opcode  <= OPCODE_TL_D_ACCESS_ACK;
             d_denied  <= '1';
             d_corrupt <= '0';
             d_data    <= (others => '0');
+
         end case;
+
       end if;
     end if;
-  end process;
+
+  end process p_gpio_registers;
+
 end architecture rtl;

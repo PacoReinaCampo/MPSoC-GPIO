@@ -40,9 +40,12 @@
 
 import peripheral_ahb4_pkg::*;
 
+// Expose the AHB-Lite GPIO signals to the testbench.
 module peripheral_design (
+  // Clock and reset for bus transfers.
   input  logic        hclk,
   input  logic        hresetn,
+  // AHB-Lite request and response signals.
   input  logic        hsel,
   input  logic [31:0] haddr,
   input  logic [ 1:0] htrans,
@@ -56,33 +59,36 @@ module peripheral_design (
   output logic        hreadyout,
   output logic        hresp,
   output logic [31:0] hrdata,
+  // GPIO pin data, direction controls and interrupt status.
   output logic        irq_o,
   input  logic [31:0] gpio_i,
   output logic [31:0] gpio_o,
   output logic [31:0] gpio_oe
 );
+
+  // Pass the testbench bus and GPIO pins through to the peripheral.
   peripheral_gpio_ahb4 #(
-    .HADDR_SIZE (32),
-    .HDATA_SIZE (32)
+    .HADDR_SIZE(32),
+    .HDATA_SIZE(32)
   ) u_dut (
-    .HRESETn   (hresetn),
-    .HCLK      (hclk),
-    .HSEL      (hsel),
-    .HADDR     (haddr),
-    .HWDATA    (hwdata),
-    .HRDATA    (hrdata),
-    .HWRITE    (hwrite),
-    .HSIZE     (hsize),
-    .HBURST    (hburst),
-    .HPROT     (hprot),
-    .HTRANS    (htrans),
-    .HMASTLOCK (hmastlock),
-    .HREADYOUT (hreadyout),
-    .HREADY    (hready),
-    .HRESP     (hresp),
-    .irq_o     (irq_o),
-    .gpio_i    (gpio_i),
-    .gpio_o    (gpio_o),
-    .gpio_oe   (gpio_oe)
+    .hresetn  (hresetn),
+    .hclk     (hclk),
+    .hsel     (hsel),
+    .haddr    (haddr),
+    .hwdata   (hwdata),
+    .hrdata   (hrdata),
+    .hwrite   (hwrite),
+    .hsize    (hsize),
+    .hburst   (hburst),
+    .hprot    (hprot),
+    .htrans   (htrans),
+    .hmastlock(hmastlock),
+    .hreadyout(hreadyout),
+    .hready   (hready),
+    .hresp    (hresp),
+    .irq_o    (irq_o),
+    .gpio_i   (gpio_i),
+    .gpio_o   (gpio_o),
+    .gpio_oe  (gpio_oe)
   );
 endmodule

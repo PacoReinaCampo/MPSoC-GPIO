@@ -38,28 +38,38 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture Wishbone transfers and forward observations to the scoreboard.
 class peripheral_uvm_monitor extends uvm_monitor;
   `uvm_component_utils(peripheral_uvm_monitor)
+
+  // Observed interface and destination for sampled transfers.
   virtual peripheral_design_if vif;
   uvm_analysis_port #(peripheral_uvm_sequence_item) item_collect_port;
 
-  function new(string name = "monitor", uvm_component parent = null);
+  // Pass the component identity and parent to UVM.
+  function new(input string name = "monitor",  // UVM instance name.
+               input uvm_component parent = null);  // Parent in the UVM hierarchy.
     super.new(name, parent);
     item_collect_port = new("item_collect_port", this);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  // Retrieve the virtual interface from the test configuration.
+  function void build_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
       `uvm_fatal(get_type_name(), "Virtual interface not set")
   endfunction
 
-  task run_phase(uvm_phase phase);
+  // Publish observed bus activity for independent checking.
+  task run_phase(
+    /* Current UVM phase. */ uvm_phase phase);
+    // Capture the transfer fields needed to reconstruct a transaction.
     peripheral_uvm_sequence_item tr;
     forever begin
       @(posedge vif.wb_clk_i);
       if (!vif.wb_rst_i && vif.wb_cyc_i && vif.wb_stb_i && (vif.wb_ack_o || vif.wb_err_o)) begin
-        tr = peripheral_uvm_sequence_item::type_id::create("tr");
+        tr          = peripheral_uvm_sequence_item::type_id::create("tr");
         tr.addr     = vif.wb_adr_i;
         tr.is_write = (vif.wb_we_i == WRITING);
         tr.strb     = vif.wb_sel_i;

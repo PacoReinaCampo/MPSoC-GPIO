@@ -38,14 +38,15 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Carry Backbone address, data and transfer status between test components.
 class peripheral_transaction;
-  rand bit [13:0] addr;
-  rand bit [15:0] wdata;
-  rand bit [1:0] strb;
-  bit                 is_write;
-  bit      [15:0] rdata;
-  bit                 err;
+  rand bit [13:0] addr;  // Backbone target address.
+  rand bit [15:0] wdata;  // Data sent on writes.
+  rand bit [ 1:0] strb;  // Byte enables for the write payload.
+  bit             is_write;  // Select write or read operation.
+  bit      [15:0] rdata;  // Data sampled on reads.
+  bit             err;  // Error status from the response.
 
-  constraint addr_c { addr inside {[BB_BASE_WORD : BB_BASE_WORD + 14'd3]}; }
-  constraint strb_c { strb != '0; }
+  constraint addr_c {addr inside {[BB_BASE_WORD : BB_BASE_WORD + 14'd3]};}
+  constraint strb_c {strb != '0;}
 endclass

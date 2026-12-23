@@ -40,67 +40,71 @@
 
 import peripheral_axi4_pkg::*;
 
+// Provide initial levels for the AXI4 slave outputs.
 module peripheral_bfm_slave_axi4 #(
-  parameter ID_WIDTH = 4,
+  // Set the widths of the AXI4 interface fields.
+  parameter ID_WIDTH   = 4,
   parameter ADDR_WIDTH = 32,
   parameter DATA_WIDTH = 32,
   parameter STRB_WIDTH = 4
 ) (
-  input  wire                      aclk,
-  input  wire                      aresetn,
-  input  wire [ID_WIDTH-1:0]       awid,
-  input  wire [ADDR_WIDTH-1:0]     awaddr,
-  input  wire [7:0]                awlen,
-  input  wire [2:0]                awsize,
-  input  wire [1:0]                awburst,
-  input  wire                      awlock,
-  input  wire [3:0]                awcache,
-  input  wire [2:0]                awprot,
-  input  wire [3:0]                awqos,
-  input  wire [3:0]                awregion,
-  input  wire                      awvalid,
-  output reg                       awready,
-  input  wire [DATA_WIDTH-1:0]     wdata,
-  input  wire [STRB_WIDTH-1:0]     wstrb,
-  input  wire                      wlast,
-  input  wire                      wvalid,
-  output reg                       wready,
-  output reg  [ID_WIDTH-1:0]       bid,
-  output reg  [1:0]                bresp,
-  output reg                       bvalid,
-  input  wire                      bready,
-  input  wire [ID_WIDTH-1:0]       arid,
-  input  wire [ADDR_WIDTH-1:0]     araddr,
-  input  wire [7:0]                arlen,
-  input  wire [2:0]                arsize,
-  input  wire [1:0]                arburst,
-  input  wire                      arlock,
-  input  wire [3:0]                arcache,
-  input  wire [2:0]                arprot,
-  input  wire [3:0]                arqos,
-  input  wire [3:0]                arregion,
-  input  wire                      arvalid,
-  output reg                       arready,
-  output reg  [ID_WIDTH-1:0]       rid,
-  output reg  [DATA_WIDTH-1:0]     rdata,
-  output reg  [1:0]                rresp,
-  output reg                       rlast,
-  output reg                       rvalid,
-  input  wire                      rready
+  // AXI4 clock, reset and bus signals.
+  input  wire                  aclk,
+  input  wire                  aresetn,
+  input  wire [  ID_WIDTH-1:0] awid,
+  input  wire [ADDR_WIDTH-1:0] awaddr,
+  input  wire [           7:0] awlen,
+  input  wire [           2:0] awsize,
+  input  wire [           1:0] awburst,
+  input  wire                  awlock,
+  input  wire [           3:0] awcache,
+  input  wire [           2:0] awprot,
+  input  wire [           3:0] awqos,
+  input  wire [           3:0] awregion,
+  input  wire                  awvalid,
+  output reg                   awready,
+  input  wire [DATA_WIDTH-1:0] wdata,
+  input  wire [STRB_WIDTH-1:0] wstrb,
+  input  wire                  wlast,
+  input  wire                  wvalid,
+  output reg                   wready,
+  output reg  [  ID_WIDTH-1:0] bid,
+  output reg  [           1:0] bresp,
+  output reg                   bvalid,
+  input  wire                  bready,
+  input  wire [  ID_WIDTH-1:0] arid,
+  input  wire [ADDR_WIDTH-1:0] araddr,
+  input  wire [           7:0] arlen,
+  input  wire [           2:0] arsize,
+  input  wire [           1:0] arburst,
+  input  wire                  arlock,
+  input  wire [           3:0] arcache,
+  input  wire [           2:0] arprot,
+  input  wire [           3:0] arqos,
+  input  wire [           3:0] arregion,
+  input  wire                  arvalid,
+  output reg                   arready,
+  output reg  [  ID_WIDTH-1:0] rid,
+  output reg  [DATA_WIDTH-1:0] rdata,
+  output reg  [           1:0] rresp,
+  output reg                   rlast,
+  output reg                   rvalid,
+  input  wire                  rready
 );
 
-  initial begin
+  // Initialize all driven outputs at time zero.
+  initial begin : p_initialize_bus
     awready = '0;
-    wready = '0;
-    bid = '0;
-    bresp = '0;
-    bvalid = '0;
+    wready  = '0;
+    bid     = '0;
+    bresp   = '0;
+    bvalid  = '0;
     arready = '0;
-    rid = '0;
-    rdata = '0;
-    rresp = '0;
-    rlast = '0;
-    rvalid = '0;
+    rid     = '0;
+    rdata   = '0;
+    rresp   = '0;
+    rlast   = '0;
+    rvalid  = '0;
   end
 
 endmodule  // peripheral_bfm_slave_axi4

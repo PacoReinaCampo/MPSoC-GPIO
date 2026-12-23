@@ -39,121 +39,131 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_axi4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_axi4_pkg.all;
 
+-- Publish the AXI4 GPIO controller component interface.
 package peripheral_osvvm_design_pkg is
 
   component peripheral_osvvm_design is
     port (
-    aclk     : in  std_logic;
-    aresetn  : in  std_logic;
-    awid     : in  std_logic_vector(3 downto 0);
-    awaddr   : in  std_logic_vector(31 downto 0);
-    awlen    : in  std_logic_vector(7 downto 0);
-    awsize   : in  std_logic_vector(2 downto 0);
-    awburst  : in  std_logic_vector(1 downto 0);
-    awlock   : in  std_logic;
-    awcache  : in  std_logic_vector(3 downto 0);
-    awprot   : in  std_logic_vector(2 downto 0);
-    awqos    : in  std_logic_vector(3 downto 0);
-    awregion : in  std_logic_vector(3 downto 0);
-    awvalid  : in  std_logic;
-    awready  : out std_logic;
-    wdata    : in  std_logic_vector(31 downto 0);
-    wstrb    : in  std_logic_vector(3 downto 0);
-    wlast    : in  std_logic;
-    wvalid   : in  std_logic;
-    wready   : out std_logic;
-    bid      : out std_logic_vector(3 downto 0);
-    bresp    : out std_logic_vector(1 downto 0);
-    bvalid   : out std_logic;
-    bready   : in  std_logic;
-    arid     : in  std_logic_vector(3 downto 0);
-    araddr   : in  std_logic_vector(31 downto 0);
-    arlen    : in  std_logic_vector(7 downto 0);
-    arsize   : in  std_logic_vector(2 downto 0);
-    arburst  : in  std_logic_vector(1 downto 0);
-    arlock   : in  std_logic;
-    arcache  : in  std_logic_vector(3 downto 0);
-    arprot   : in  std_logic_vector(2 downto 0);
-    arqos    : in  std_logic_vector(3 downto 0);
-    arregion : in  std_logic_vector(3 downto 0);
-    arvalid  : in  std_logic;
-    arready  : out std_logic;
-    rid      : out std_logic_vector(3 downto 0);
-    rdata    : out std_logic_vector(31 downto 0);
-    rresp    : out std_logic_vector(1 downto 0);
-    rlast    : out std_logic;
-    rvalid   : out std_logic;
-    rready   : in  std_logic;
-    irq_o    : out std_logic;
-    gpio_i   : in  std_logic_vector(31 downto 0);
-    gpio_o   : out std_logic_vector(31 downto 0);
-    gpio_oe  : out std_logic_vector(31 downto 0)
+      -- AXI4 clock, active-low reset and bus signals.
+      aclk     : in    std_logic;
+      aresetn  : in    std_logic;
+      awid     : in    std_logic_vector(3 downto 0);
+      awaddr   : in    std_logic_vector(31 downto 0);
+      awlen    : in    std_logic_vector(7 downto 0);
+      awsize   : in    std_logic_vector(2 downto 0);
+      awburst  : in    std_logic_vector(1 downto 0);
+      awlock   : in    std_logic;
+      awcache  : in    std_logic_vector(3 downto 0);
+      awprot   : in    std_logic_vector(2 downto 0);
+      awqos    : in    std_logic_vector(3 downto 0);
+      awregion : in    std_logic_vector(3 downto 0);
+      awvalid  : in    std_logic;
+      awready  : out   std_logic;
+      wdata    : in    std_logic_vector(31 downto 0);
+      wstrb    : in    std_logic_vector(3 downto 0);
+      wlast    : in    std_logic;
+      wvalid   : in    std_logic;
+      wready   : out   std_logic;
+      bid      : out   std_logic_vector(3 downto 0);
+      bresp    : out   std_logic_vector(1 downto 0);
+      bvalid   : out   std_logic;
+      bready   : in    std_logic;
+      arid     : in    std_logic_vector(3 downto 0);
+      araddr   : in    std_logic_vector(31 downto 0);
+      arlen    : in    std_logic_vector(7 downto 0);
+      arsize   : in    std_logic_vector(2 downto 0);
+      arburst  : in    std_logic_vector(1 downto 0);
+      arlock   : in    std_logic;
+      arcache  : in    std_logic_vector(3 downto 0);
+      arprot   : in    std_logic_vector(2 downto 0);
+      arqos    : in    std_logic_vector(3 downto 0);
+      arregion : in    std_logic_vector(3 downto 0);
+      arvalid  : in    std_logic;
+      arready  : out   std_logic;
+      rid      : out   std_logic_vector(3 downto 0);
+      rdata    : out   std_logic_vector(31 downto 0);
+      rresp    : out   std_logic_vector(1 downto 0);
+      rlast    : out   std_logic;
+      rvalid   : out   std_logic;
+      rready   : in    std_logic;
+      irq_o    : out   std_logic;
+      gpio_i   : in    std_logic_vector(31 downto 0);
+      gpio_o   : out   std_logic_vector(31 downto 0);
+      gpio_oe  : out   std_logic_vector(31 downto 0)
     );
   end component peripheral_osvvm_design;
 
 end package peripheral_osvvm_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_axi4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_axi4_pkg.all;
+
+-- Expose the AXI4 GPIO controller to the testbench.
 
 entity peripheral_osvvm_design is
   port (
-    aclk     : in  std_logic;
-    aresetn  : in  std_logic;
-    awid     : in  std_logic_vector(3 downto 0);
-    awaddr   : in  std_logic_vector(31 downto 0);
-    awlen    : in  std_logic_vector(7 downto 0);
-    awsize   : in  std_logic_vector(2 downto 0);
-    awburst  : in  std_logic_vector(1 downto 0);
-    awlock   : in  std_logic;
-    awcache  : in  std_logic_vector(3 downto 0);
-    awprot   : in  std_logic_vector(2 downto 0);
-    awqos    : in  std_logic_vector(3 downto 0);
-    awregion : in  std_logic_vector(3 downto 0);
-    awvalid  : in  std_logic;
-    awready  : out std_logic;
-    wdata    : in  std_logic_vector(31 downto 0);
-    wstrb    : in  std_logic_vector(3 downto 0);
-    wlast    : in  std_logic;
-    wvalid   : in  std_logic;
-    wready   : out std_logic;
-    bid      : out std_logic_vector(3 downto 0);
-    bresp    : out std_logic_vector(1 downto 0);
-    bvalid   : out std_logic;
-    bready   : in  std_logic;
-    arid     : in  std_logic_vector(3 downto 0);
-    araddr   : in  std_logic_vector(31 downto 0);
-    arlen    : in  std_logic_vector(7 downto 0);
-    arsize   : in  std_logic_vector(2 downto 0);
-    arburst  : in  std_logic_vector(1 downto 0);
-    arlock   : in  std_logic;
-    arcache  : in  std_logic_vector(3 downto 0);
-    arprot   : in  std_logic_vector(2 downto 0);
-    arqos    : in  std_logic_vector(3 downto 0);
-    arregion : in  std_logic_vector(3 downto 0);
-    arvalid  : in  std_logic;
-    arready  : out std_logic;
-    rid      : out std_logic_vector(3 downto 0);
-    rdata    : out std_logic_vector(31 downto 0);
-    rresp    : out std_logic_vector(1 downto 0);
-    rlast    : out std_logic;
-    rvalid   : out std_logic;
-    rready   : in  std_logic;
-    irq_o    : out std_logic;
-    gpio_i   : in  std_logic_vector(31 downto 0);
-    gpio_o   : out std_logic_vector(31 downto 0);
-    gpio_oe  : out std_logic_vector(31 downto 0)
+    -- AXI4 clock, active-low reset and bus signals.
+    aclk     : in    std_logic;
+    aresetn  : in    std_logic;
+    awid     : in    std_logic_vector(3 downto 0);
+    awaddr   : in    std_logic_vector(31 downto 0);
+    awlen    : in    std_logic_vector(7 downto 0);
+    awsize   : in    std_logic_vector(2 downto 0);
+    awburst  : in    std_logic_vector(1 downto 0);
+    awlock   : in    std_logic;
+    awcache  : in    std_logic_vector(3 downto 0);
+    awprot   : in    std_logic_vector(2 downto 0);
+    awqos    : in    std_logic_vector(3 downto 0);
+    awregion : in    std_logic_vector(3 downto 0);
+    awvalid  : in    std_logic;
+    awready  : out   std_logic;
+    wdata    : in    std_logic_vector(31 downto 0);
+    wstrb    : in    std_logic_vector(3 downto 0);
+    wlast    : in    std_logic;
+    wvalid   : in    std_logic;
+    wready   : out   std_logic;
+    bid      : out   std_logic_vector(3 downto 0);
+    bresp    : out   std_logic_vector(1 downto 0);
+    bvalid   : out   std_logic;
+    bready   : in    std_logic;
+    arid     : in    std_logic_vector(3 downto 0);
+    araddr   : in    std_logic_vector(31 downto 0);
+    arlen    : in    std_logic_vector(7 downto 0);
+    arsize   : in    std_logic_vector(2 downto 0);
+    arburst  : in    std_logic_vector(1 downto 0);
+    arlock   : in    std_logic;
+    arcache  : in    std_logic_vector(3 downto 0);
+    arprot   : in    std_logic_vector(2 downto 0);
+    arqos    : in    std_logic_vector(3 downto 0);
+    arregion : in    std_logic_vector(3 downto 0);
+    arvalid  : in    std_logic;
+    arready  : out   std_logic;
+    rid      : out   std_logic_vector(3 downto 0);
+    rdata    : out   std_logic_vector(31 downto 0);
+    rresp    : out   std_logic_vector(1 downto 0);
+    rlast    : out   std_logic;
+    rvalid   : out   std_logic;
+    rready   : in    std_logic;
+    irq_o    : out   std_logic;
+    gpio_i   : in    std_logic_vector(31 downto 0);
+    gpio_o   : out   std_logic_vector(31 downto 0);
+    gpio_oe  : out   std_logic_vector(31 downto 0)
   );
 end entity peripheral_osvvm_design;
 
+-- Connect the GPIO core using the verification bus widths.
+
 architecture rtl of peripheral_osvvm_design is
+
 begin
+
+  -- Connect the design under test to the bus signals.
   u_dut : entity work.peripheral_gpio_axi4
     generic map (
       ID_WIDTH   => 4,
@@ -208,4 +218,5 @@ begin
       gpio_o   => gpio_o,
       gpio_oe  => gpio_oe
     );
+
 end architecture rtl;

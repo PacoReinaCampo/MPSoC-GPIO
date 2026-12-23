@@ -39,53 +39,59 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
+  use ieee.std_logic_1164.all;
+
+-- Adapt the packaged Wishbone ports to the GPIO core.
 
 entity peripheral_gpio_wb_vhdl is
   port (
     -- Common and peripheral signals
-    wb_clk_i                  : in  std_logic;
-    wb_rst_i                  : in  std_logic;
-    wb_inta_o                 : out std_logic;
-    aux_i                     : in  std_logic_vector(31 downto 0);
-    ext_pad_i                 : in  std_logic_vector(31 downto 0);
-    ext_pad_o                 : out std_logic_vector(31 downto 0);
-    ext_padoe_o               : out std_logic_vector(31 downto 0);
+    wb_clk_i    : in    std_logic;
+    wb_rst_i    : in    std_logic;
+    wb_inta_o   : out   std_logic;
+    aux_i       : in    std_logic_vector(31 downto 0);
+    ext_pad_i   : in    std_logic_vector(31 downto 0);
+    ext_pad_o   : out   std_logic_vector(31 downto 0);
+    ext_padoe_o : out   std_logic_vector(31 downto 0);
 
     -- Wishbone slave interface
-    s_wb_cyc                  : in  std_logic;
-    s_wb_adr                  : in  std_logic_vector(7 downto 0);
-    s_wb_dat_mosi             : in  std_logic_vector(31 downto 0);
-    s_wb_sel                  : in  std_logic_vector(3 downto 0);
-    s_wb_we                   : in  std_logic;
-    s_wb_stb                  : in  std_logic;
-    s_wb_dat_miso             : out std_logic_vector(31 downto 0);
-    s_wb_ack                  : out std_logic;
-    s_wb_err                  : out std_logic
+    s_wb_cyc      : in    std_logic;
+    s_wb_adr      : in    std_logic_vector(7 downto 0);
+    s_wb_dat_mosi : in    std_logic_vector(31 downto 0);
+    s_wb_sel      : in    std_logic_vector(3 downto 0);
+    s_wb_we       : in    std_logic;
+    s_wb_stb      : in    std_logic;
+    s_wb_dat_miso : out   std_logic_vector(31 downto 0);
+    s_wb_ack      : out   std_logic;
+    s_wb_err      : out   std_logic
   );
 end entity peripheral_gpio_wb_vhdl;
 
+-- Connect the fixed IP interface to the parameterized register bank.
+
 architecture rtl of peripheral_gpio_wb_vhdl is
+
 begin
 
+  -- Map the packaged bus and pad connections to the GPIO core.
   u_peripheral : entity work.peripheral_gpio_wb
     port map (
-      wb_clk_i                  => wb_clk_i,
-      wb_rst_i                  => wb_rst_i,
-      wb_cyc_i                  => s_wb_cyc,
-      wb_adr_i                  => s_wb_adr,
-      wb_dat_i                  => s_wb_dat_mosi,
-      wb_sel_i                  => s_wb_sel,
-      wb_we_i                   => s_wb_we,
-      wb_stb_i                  => s_wb_stb,
-      wb_dat_o                  => s_wb_dat_miso,
-      wb_ack_o                  => s_wb_ack,
-      wb_err_o                  => s_wb_err,
-      wb_inta_o                 => wb_inta_o,
-      aux_i                     => aux_i,
-      ext_pad_i                 => ext_pad_i,
-      ext_pad_o                 => ext_pad_o,
-      ext_padoe_o               => ext_padoe_o
+      wb_clk_i    => wb_clk_i,
+      wb_rst_i    => wb_rst_i,
+      wb_cyc_i    => s_wb_cyc,
+      wb_adr_i    => s_wb_adr,
+      wb_dat_i    => s_wb_dat_mosi,
+      wb_sel_i    => s_wb_sel,
+      wb_we_i     => s_wb_we,
+      wb_stb_i    => s_wb_stb,
+      wb_dat_o    => s_wb_dat_miso,
+      wb_ack_o    => s_wb_ack,
+      wb_err_o    => s_wb_err,
+      wb_inta_o   => wb_inta_o,
+      aux_i       => aux_i,
+      ext_pad_i   => ext_pad_i,
+      ext_pad_o   => ext_pad_o,
+      ext_padoe_o => ext_padoe_o
     );
 
 end architecture rtl;

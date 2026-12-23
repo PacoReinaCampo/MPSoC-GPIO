@@ -39,83 +39,93 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_tl_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_tl_pkg.all;
 
+-- Publish the TileLink GPIO controller component interface.
 package peripheral_osvvm_design_pkg is
 
   component peripheral_osvvm_design is
     port (
-    clk       : in  std_logic;
-    rst_n     : in  std_logic;
-    a_valid   : in  std_logic;
-    a_ready   : out std_logic;
-    a_opcode  : in  std_logic_vector(2 downto 0);
-    a_param   : in  std_logic_vector(2 downto 0);
-    a_size    : in  std_logic_vector(TL_SIZE_WIDTH-1 downto 0);
-    a_source  : in  std_logic_vector(TL_SOURCE_WIDTH-1 downto 0);
-    a_address : in  std_logic_vector(TL_ADDR_WIDTH-1 downto 0);
-    a_mask    : in  std_logic_vector(TL_MASK_WIDTH-1 downto 0);
-    a_data    : in  std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    a_corrupt : in  std_logic;
-    d_valid   : out std_logic;
-    d_ready   : in  std_logic;
-    d_opcode  : out std_logic_vector(2 downto 0);
-    d_param   : out std_logic_vector(1 downto 0);
-    d_size    : out std_logic_vector(TL_SIZE_WIDTH-1 downto 0);
-    d_source  : out std_logic_vector(TL_SOURCE_WIDTH-1 downto 0);
-    d_sink    : out std_logic;
-    d_denied  : out std_logic;
-    d_data    : out std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    d_corrupt : out std_logic;
-    irq_o     : out std_logic;
-    gpio_i    : in  std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    gpio_o    : out std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    gpio_oe   : out std_logic_vector(TL_DATA_WIDTH-1 downto 0)
+      -- TileLink clock, reset and transfer signals.
+      clk       : in    std_logic;
+      rst_n     : in    std_logic;
+      a_valid   : in    std_logic;
+      a_ready   : out   std_logic;
+      a_opcode  : in    std_logic_vector(2 downto 0);
+      a_param   : in    std_logic_vector(2 downto 0);
+      a_size    : in    std_logic_vector(TL_SIZE_WIDTH - 1 downto 0);
+      a_source  : in    std_logic_vector(TL_SOURCE_WIDTH - 1 downto 0);
+      a_address : in    std_logic_vector(TL_ADDR_WIDTH - 1 downto 0);
+      a_mask    : in    std_logic_vector(TL_MASK_WIDTH - 1 downto 0);
+      a_data    : in    std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+      a_corrupt : in    std_logic;
+      d_valid   : out   std_logic;
+      d_ready   : in    std_logic;
+      d_opcode  : out   std_logic_vector(2 downto 0);
+      d_param   : out   std_logic_vector(1 downto 0);
+      d_size    : out   std_logic_vector(TL_SIZE_WIDTH - 1 downto 0);
+      d_source  : out   std_logic_vector(TL_SOURCE_WIDTH - 1 downto 0);
+      d_sink    : out   std_logic;
+      d_denied  : out   std_logic;
+      d_data    : out   std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+      d_corrupt : out   std_logic;
+      irq_o     : out   std_logic;
+      gpio_i    : in    std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+      gpio_o    : out   std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+      gpio_oe   : out   std_logic_vector(TL_DATA_WIDTH - 1 downto 0)
     );
   end component peripheral_osvvm_design;
 
 end package peripheral_osvvm_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_tl_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_tl_pkg.all;
+
+-- Expose the TileLink GPIO controller to the testbench.
 
 entity peripheral_osvvm_design is
   port (
-    clk       : in  std_logic;
-    rst_n     : in  std_logic;
-    a_valid   : in  std_logic;
-    a_ready   : out std_logic;
-    a_opcode  : in  std_logic_vector(2 downto 0);
-    a_param   : in  std_logic_vector(2 downto 0);
-    a_size    : in  std_logic_vector(TL_SIZE_WIDTH-1 downto 0);
-    a_source  : in  std_logic_vector(TL_SOURCE_WIDTH-1 downto 0);
-    a_address : in  std_logic_vector(TL_ADDR_WIDTH-1 downto 0);
-    a_mask    : in  std_logic_vector(TL_MASK_WIDTH-1 downto 0);
-    a_data    : in  std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    a_corrupt : in  std_logic;
-    d_valid   : out std_logic;
-    d_ready   : in  std_logic;
-    d_opcode  : out std_logic_vector(2 downto 0);
-    d_param   : out std_logic_vector(1 downto 0);
-    d_size    : out std_logic_vector(TL_SIZE_WIDTH-1 downto 0);
-    d_source  : out std_logic_vector(TL_SOURCE_WIDTH-1 downto 0);
-    d_sink    : out std_logic;
-    d_denied  : out std_logic;
-    d_data    : out std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    d_corrupt : out std_logic;
-    irq_o     : out std_logic;
-    gpio_i    : in  std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    gpio_o    : out std_logic_vector(TL_DATA_WIDTH-1 downto 0);
-    gpio_oe   : out std_logic_vector(TL_DATA_WIDTH-1 downto 0)
+    -- TileLink clock, reset and transfer signals.
+    clk       : in    std_logic;
+    rst_n     : in    std_logic;
+    a_valid   : in    std_logic;
+    a_ready   : out   std_logic;
+    a_opcode  : in    std_logic_vector(2 downto 0);
+    a_param   : in    std_logic_vector(2 downto 0);
+    a_size    : in    std_logic_vector(TL_SIZE_WIDTH - 1 downto 0);
+    a_source  : in    std_logic_vector(TL_SOURCE_WIDTH - 1 downto 0);
+    a_address : in    std_logic_vector(TL_ADDR_WIDTH - 1 downto 0);
+    a_mask    : in    std_logic_vector(TL_MASK_WIDTH - 1 downto 0);
+    a_data    : in    std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+    a_corrupt : in    std_logic;
+    d_valid   : out   std_logic;
+    d_ready   : in    std_logic;
+    d_opcode  : out   std_logic_vector(2 downto 0);
+    d_param   : out   std_logic_vector(1 downto 0);
+    d_size    : out   std_logic_vector(TL_SIZE_WIDTH - 1 downto 0);
+    d_source  : out   std_logic_vector(TL_SOURCE_WIDTH - 1 downto 0);
+    d_sink    : out   std_logic;
+    d_denied  : out   std_logic;
+    d_data    : out   std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+    d_corrupt : out   std_logic;
+    irq_o     : out   std_logic;
+    gpio_i    : in    std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+    gpio_o    : out   std_logic_vector(TL_DATA_WIDTH - 1 downto 0);
+    gpio_oe   : out   std_logic_vector(TL_DATA_WIDTH - 1 downto 0)
   );
 end entity peripheral_osvvm_design;
 
+-- Connect the GPIO core using the verification bus widths.
+
 architecture rtl of peripheral_osvvm_design is
+
 begin
+
+  -- Connect the design under test to the bus signals.
   u_dut : entity work.peripheral_gpio_tl
     generic map (
       ADDR_WIDTH   => TL_ADDR_WIDTH,
@@ -152,4 +162,5 @@ begin
       gpio_o    => gpio_o,
       gpio_oe   => gpio_oe
     );
+
 end architecture rtl;

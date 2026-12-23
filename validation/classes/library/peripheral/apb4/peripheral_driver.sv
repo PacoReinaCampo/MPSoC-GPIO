@@ -38,16 +38,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive APB4 requests and wait for each transfer to complete.
 class peripheral_driver;
+
+  // Bus interface and request source.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
+  // Bind the request mailbox to the interface driven by this component.
+  function new(input mailbox#(peripheral_transaction) generator_to_driver,  // Requests for the driver.
+               input virtual peripheral_design_if vif);  // Shared bus interface.
     this.generator_to_driver = generator_to_driver;
-    this.vif = vif;
+    this.vif                 = vif;
   endfunction
 
+  // Translate each queued request into bus signaling.
   task run();
+    // Request currently being driven.
     peripheral_transaction tr;
     forever begin
       generator_to_driver.get(tr);

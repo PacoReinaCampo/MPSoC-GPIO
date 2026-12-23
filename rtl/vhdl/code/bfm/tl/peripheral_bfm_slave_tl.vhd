@@ -39,55 +39,63 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_tl_pkg.all;
 
-use work.peripheral_tl_pkg.all;
+-- Static TileLink target for bus integration.
 
 entity peripheral_bfm_slave_tl is
   generic (
-    ADDR_WIDTH : integer := 32;
-    DATA_WIDTH : integer := 32;
-    MASK_WIDTH : integer := 4;
-    SIZE_WIDTH : integer := 2;
+    -- TileLink interface dimensions in bits.
+    ADDR_WIDTH   : integer := 32;
+    DATA_WIDTH   : integer := 32;
+    MASK_WIDTH   : integer := 4;
+    SIZE_WIDTH   : integer := 2;
     SOURCE_WIDTH : integer := 4
   );
   port (
-    clk        : in  std_logic;
-    rst_n      : in  std_logic;
-    a_valid    : in  std_logic;
-    a_ready    : out std_logic;
-    a_opcode   : in  std_logic_vector(2 downto 0);
-    a_param    : in  std_logic_vector(2 downto 0);
-    a_size     : in  std_logic_vector(SIZE_WIDTH-1 downto 0);
-    a_source   : in  std_logic_vector(SOURCE_WIDTH-1 downto 0);
-    a_address  : in  std_logic_vector(ADDR_WIDTH-1 downto 0);
-    a_mask     : in  std_logic_vector(MASK_WIDTH-1 downto 0);
-    a_data     : in  std_logic_vector(DATA_WIDTH-1 downto 0);
-    a_corrupt  : in  std_logic;
-    d_valid    : out std_logic;
-    d_ready    : in  std_logic;
-    d_opcode   : out std_logic_vector(2 downto 0);
-    d_param    : out std_logic_vector(1 downto 0);
-    d_size     : out std_logic_vector(SIZE_WIDTH-1 downto 0);
-    d_source   : out std_logic_vector(SOURCE_WIDTH-1 downto 0);
-    d_sink     : out std_logic;
-    d_denied   : out std_logic;
-    d_data     : out std_logic_vector(DATA_WIDTH-1 downto 0);
-    d_corrupt  : out std_logic
+    -- TileLink clock, reset and transfer signals.
+    clk       : in    std_logic;
+    rst_n     : in    std_logic;
+    a_valid   : in    std_logic;
+    a_ready   : out   std_logic;
+    a_opcode  : in    std_logic_vector(2 downto 0);
+    a_param   : in    std_logic_vector(2 downto 0);
+    a_size    : in    std_logic_vector(SIZE_WIDTH - 1 downto 0);
+    a_source  : in    std_logic_vector(SOURCE_WIDTH - 1 downto 0);
+    a_address : in    std_logic_vector(ADDR_WIDTH - 1 downto 0);
+    a_mask    : in    std_logic_vector(MASK_WIDTH - 1 downto 0);
+    a_data    : in    std_logic_vector(DATA_WIDTH - 1 downto 0);
+    a_corrupt : in    std_logic;
+    d_valid   : out   std_logic;
+    d_ready   : in    std_logic;
+    d_opcode  : out   std_logic_vector(2 downto 0);
+    d_param   : out   std_logic_vector(1 downto 0);
+    d_size    : out   std_logic_vector(SIZE_WIDTH - 1 downto 0);
+    d_source  : out   std_logic_vector(SOURCE_WIDTH - 1 downto 0);
+    d_sink    : out   std_logic;
+    d_denied  : out   std_logic;
+    d_data    : out   std_logic_vector(DATA_WIDTH - 1 downto 0);
+    d_corrupt : out   std_logic
   );
-end peripheral_bfm_slave_tl;
+end entity peripheral_bfm_slave_tl;
+
+-- Tie the bus outputs to fixed levels without issuing transactions.
 
 architecture rtl of peripheral_bfm_slave_tl is
+
 begin
-  a_ready    <= '0';
-  d_valid    <= '0';
-  d_opcode   <= (others => '0');
-  d_param    <= (others => '0');
-  d_size     <= (others => '0');
-  d_source   <= (others => '0');
-  d_sink     <= '0';
-  d_denied   <= '0';
-  d_data     <= (others => '0');
-  d_corrupt  <= '0';
-end rtl;
+
+  a_ready   <= '0';
+  d_valid   <= '0';
+  d_opcode  <= (others => '0');
+  d_param   <= (others => '0');
+  d_size    <= (others => '0');
+  d_source  <= (others => '0');
+  d_sink    <= '0';
+  d_denied  <= '0';
+  d_data    <= (others => '0');
+  d_corrupt <= '0';
+
+end architecture rtl;

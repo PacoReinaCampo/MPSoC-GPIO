@@ -38,23 +38,31 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Configure the AHB-Lite slave model test and start stimulus after reset.
 class peripheral_uvm_test extends uvm_test;
   `uvm_component_utils(peripheral_uvm_test)
+
+  // Handles used to configure and run the test.
   virtual peripheral_design_if vif;
   peripheral_uvm_environment   environment;
   peripheral_uvm_sequence      base_sequence;
 
-  function new(string name = "peripheral_uvm_test", uvm_component parent = null);
+  // Pass the component identity and parent to UVM.
+  function new(input string name = "peripheral_uvm_test",  // UVM instance name.
+               input uvm_component parent = null);  // Parent in the UVM hierarchy.
     super.new(name, parent);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  // Build the test hierarchy through the UVM factory.
+  function void build_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
       `uvm_fatal(get_type_name(), "Virtual interface not set")
     environment = peripheral_uvm_environment::type_id::create("environment", this);
   endfunction
 
+  // Initialize the bus inputs and release reset before the first transfer.
   task apply_reset();
     vif.hresetn   = 1'b0;
     vif.hsel      = 1'b0;
@@ -68,15 +76,17 @@ class peripheral_uvm_test extends uvm_test;
     vif.hwdata    = 32'h0;
     vif.hready    = 1'b1;
     repeat (3) @(negedge vif.hclk);
-    vif.hresetn   = 1'b1;
+    vif.hresetn = 1'b1;
     @(negedge vif.hclk);
   endtask
 
-  task run_phase(uvm_phase phase);
+  // Keep the run phase active through reset, stimulus and response sampling.
+  task run_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     phase.raise_objection(this);
     apply_reset();
-    base_sequence = peripheral_uvm_sequence::type_id::create("base_sequence");
-    base_sequence.count = 8;
+    base_sequence                       = peripheral_uvm_sequence::type_id::create("base_sequence");
+    base_sequence.count                 = 8;
     environment.scoreboard.expected_cnt = 2 * base_sequence.count + 1;
     base_sequence.start(environment.agent.sequencer);
     repeat (4) @(posedge vif.hclk);

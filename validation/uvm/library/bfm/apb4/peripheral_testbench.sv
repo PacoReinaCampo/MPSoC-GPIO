@@ -43,32 +43,42 @@ import uvm_pkg::*;
 
 `include "peripheral_model.sv"
 
-module peripheral_uvm_testbench;
+// Connect the APB4 slave model to the test interface and simulation clock.
+module peripheral_uvm_tb;
+
+  // The two-state clock starts low.
   bit pclk;
 
-  always #5 pclk = ~pclk;
+  // Toggle every five simulation time units for a ten-unit clock period.
+  always begin : p_bus_clock
+    #5 pclk = ~pclk;
+  end
 
-  peripheral_design_if vif (pclk);
+  // Distribute the generated clock to the shared bus interface.
+  peripheral_design_if u_bus (pclk);
 
-  peripheral_design dut (
-    .pclk   (vif.pclk),
-    .presetn(vif.presetn),
-    .paddr  (vif.paddr),
-    .pprot  (vif.pprot),
-    .psel   (vif.psel),
-    .penable(vif.penable),
-    .pwrite (vif.pwrite),
-    .pwdata (vif.pwdata),
-    .pstrb  (vif.pstrb),
-    .pready (vif.pready),
-    .prdata (vif.prdata),
-    .pslverr(vif.pslverr)
+  // Connect the APB4 slave model to the test signals.
+  peripheral_design u_design (
+    .pclk   (u_bus.pclk),
+    .presetn(u_bus.presetn),
+    .paddr  (u_bus.paddr),
+    .pprot  (u_bus.pprot),
+    .psel   (u_bus.psel),
+    .penable(u_bus.penable),
+    .pwrite (u_bus.pwrite),
+    .pwdata (u_bus.pwdata),
+    .pstrb  (u_bus.pstrb),
+    .pready (u_bus.pready),
+    .prdata (u_bus.prdata),
+    .pslverr(u_bus.pslverr)
   );
 
-  initial begin
-    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", vif);
+  // Publish the bus interface before UVM builds the test hierarchy.
+  initial begin : p_uvm_test
+    // Publish the concrete interface instance under the key used by the driver and monitor.
+    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", u_bus);
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_uvm_testbench);
+    $dumpvars(0, peripheral_uvm_tb);
     run_test("peripheral_uvm_test");
   end
 endmodule

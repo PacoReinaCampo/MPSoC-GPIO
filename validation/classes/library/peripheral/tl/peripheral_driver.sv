@@ -38,30 +38,38 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive TileLink requests and wait for each transfer to complete.
 class peripheral_driver;
+
+  // Bus interface and request source.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
+  // Bind the request mailbox to the interface driven by this component.
+  function new(input mailbox#(peripheral_transaction) generator_to_driver,  // Requests for the driver.
+               input virtual peripheral_design_if vif);  // Shared bus interface.
     this.generator_to_driver = generator_to_driver;
-    this.vif = vif;
+    this.vif                 = vif;
   endfunction
 
+  // Translate each queued request into bus signaling.
   task run();
+    // Request currently being driven.
     peripheral_transaction tr;
     forever begin
       generator_to_driver.get(tr);
       @(negedge vif.clk);
-      vif.a_valid   = 1'b1;
+      vif.a_valid = 1'b1;
       vif.a_address = tr.addr;
-      vif.a_mask    = tr.is_write ? tr.strb : 4'hF;
-      vif.a_data    = tr.wdata;
-      vif.a_source  = 4'h1;
-      vif.a_opcode  = tr.is_write ? ((&tr.strb) ? TL_A_PUT_FULL_DATA : TL_A_PUT_PARTIAL_DATA) : TL_A_GET;
+      vif.a_mask = tr.is_write ? tr.strb : 4'hF;
+      vif.a_data = tr.wdata;
+      vif.a_source = 4'h1;
+      vif.a_opcode = tr.is_write ? ((&tr.strb) ? OPCODE_TL_A_PUT_FULL_DATA : OPCODE_TL_A_PUT_PARTIAL_DATA) :
+        OPCODE_TL_A_GET;
       @(posedge vif.clk);
       while (!vif.a_ready) @(posedge vif.clk);
       @(negedge vif.clk);
-      vif.a_valid   = 1'b0;
+      vif.a_valid = 1'b0;
       @(posedge vif.clk);
       while (!vif.d_valid) @(posedge vif.clk);
       @(negedge vif.clk);

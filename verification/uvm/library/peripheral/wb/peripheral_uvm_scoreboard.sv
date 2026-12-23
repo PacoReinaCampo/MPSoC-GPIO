@@ -38,57 +38,71 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Check Wishbone GPIO responses against the state predicted from monitored writes.
 class peripheral_uvm_scoreboard extends uvm_scoreboard;
   `uvm_component_utils(peripheral_uvm_scoreboard)
+
+  // Reference data, comparison counters and monitor connection.
   uvm_analysis_imp #(peripheral_uvm_sequence_item, peripheral_uvm_scoreboard) item_collect_export;
-  logic [31:0] golden [0:7];
+  logic [31:0] golden[0:7];
   int compare_cnt;
   int errors;
   int expected_cnt;
 
-  function new(string name = "scoreboard", uvm_component parent = null);
+  // Pass the component identity and parent to UVM.
+  function new(input string name = "scoreboard",  // UVM instance name.
+               input uvm_component parent = null);  // Parent in the UVM hierarchy.
     super.new(name, parent);
     item_collect_export = new("item_collect_export", this);
-    compare_cnt  = 0;
-    errors       = 0;
-    expected_cnt = 17;
+    compare_cnt         = 0;
+    errors              = 0;
+    expected_cnt        = 17;
     for (int i = 0; i < 8; i++) golden[i] = '0;
   endfunction
 
-  function void write(peripheral_uvm_sequence_item tr);
+  // Update the reference model or compare the observed read response.
+  function void write(
+    /* Observed transfer. */ peripheral_uvm_sequence_item tr);
+    // Keep comparison data local to the current transaction.
     begin
-      string msg;
-        bit exp_err;
-        logic [2:0] idx;
-        exp_err = (tr.strb != 4'b1111);
-        idx = tr.addr[4:2];
-        if (tr.err !== exp_err) begin
-          msg = $sformatf("WB GPIO err flag mismatch at %h (sel=%b): got %b expected %b", tr.addr, tr.strb, tr.err, exp_err);
-          errors++;
-          `uvm_error("SCOREBOARD", msg);
-        end else if (!exp_err) begin
-          if (tr.is_write) begin
-            golden[idx] = tr.wdata;
-          end else begin
-            if (tr.rdata !== golden[idx]) begin
-              msg = $sformatf("WB GPIO read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, golden[idx]);
-              errors++;
-              `uvm_error("SCOREBOARD", msg);
-            end
+      // Observed transaction and comparison state.
+      string       msg;
+      bit          exp_err;
+      logic  [2:0] idx;
+      exp_err = (tr.strb != 4'b1111);
+      idx     = tr.addr[4:2];
+      if (tr.err !== exp_err) begin
+        msg =
+          $sformatf("WB GPIO err flag mismatch at %h (sel=%b): got %b expected %b", tr.addr, tr.strb, tr.err, exp_err);
+        errors++;
+        `uvm_error("SCOREBOARD", msg);
+      end else if (!exp_err) begin
+        if (tr.is_write) begin
+          golden[idx] = tr.wdata;
+        end else begin
+          if (tr.rdata !== golden[idx]) begin
+            msg = $sformatf("WB GPIO read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, golden[idx]);
+            errors++;
+            `uvm_error("SCOREBOARD", msg);
           end
         end
+      end
       compare_cnt++;
     end
   endfunction
 
-  function void check_phase(uvm_phase phase);
+  // Check the final comparison count and reject mismatches.
+  function void check_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.check_phase(phase);
     if (errors != 0 || compare_cnt != expected_cnt)
-      `uvm_fatal(get_type_name(), $sformatf("UVM WB GPIO check failed: compared=%0d expected=%0d errors=%0d",
-                                            compare_cnt, expected_cnt, errors))
+      `uvm_fatal(get_type_name(), $sformatf(
+                 "UVM WB GPIO check failed: compared=%0d expected=%0d errors=%0d", compare_cnt, expected_cnt, errors))
   endfunction
 
-  function void report_phase(uvm_phase phase);
+  // Report the number of transfers checked.
+  function void report_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.report_phase(phase);
     $display("Peripheral uvm WB GPIO PASS (%0d transactions)", compare_cnt);
   endfunction

@@ -39,37 +39,45 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_ahb4_pkg.all;
 
-use work.peripheral_ahb4_pkg.all;
+-- Static AHB4 target for bus integration.
 
 entity peripheral_bfm_slave_ahb4 is
   generic (
+    -- AHB4 interface dimensions in bits.
     HADDR_SIZE : integer := 32;
     HDATA_SIZE : integer := 32
   );
   port (
-    HRESETn    : in  std_logic;
-    HCLK       : in  std_logic;
-    HSEL       : in  std_logic;
-    HADDR      : in  std_logic_vector(HADDR_SIZE-1 downto 0);
-    HWDATA     : in  std_logic_vector(HDATA_SIZE-1 downto 0);
-    HRDATA     : out std_logic_vector(HDATA_SIZE-1 downto 0);
-    HWRITE     : in  std_logic;
-    HSIZE      : in  std_logic_vector(2 downto 0);
-    HBURST     : in  std_logic_vector(2 downto 0);
-    HPROT      : in  std_logic_vector(3 downto 0);
-    HTRANS     : in  std_logic_vector(1 downto 0);
-    HMASTLOCK  : in  std_logic;
-    HREADY     : out std_logic;
-    HRESP      : out std_logic
+    -- AHB4 clock, active-low reset and bus signals.
+    hresetn   : in    std_logic;
+    hclk      : in    std_logic;
+    hsel      : in    std_logic;
+    haddr     : in    std_logic_vector(HADDR_SIZE - 1 downto 0);
+    hwdata    : in    std_logic_vector(HDATA_SIZE - 1 downto 0);
+    hrdata    : out   std_logic_vector(HDATA_SIZE - 1 downto 0);
+    hwrite    : in    std_logic;
+    hsize     : in    std_logic_vector(2 downto 0);
+    hburst    : in    std_logic_vector(2 downto 0);
+    hprot     : in    std_logic_vector(3 downto 0);
+    htrans    : in    std_logic_vector(1 downto 0);
+    hmastlock : in    std_logic;
+    hready    : out   std_logic;
+    hresp     : out   std_logic
   );
-end peripheral_bfm_slave_ahb4;
+end entity peripheral_bfm_slave_ahb4;
+
+-- Tie the bus outputs to fixed levels without issuing transactions.
 
 architecture rtl of peripheral_bfm_slave_ahb4 is
+
 begin
-  HRDATA     <= (others => '0');
-  HREADY     <= '0';
-  HRESP      <= '0';
-end rtl;
+
+  hrdata <= (others => '0');
+  hready <= '0';
+  hresp  <= '0';
+
+end architecture rtl;

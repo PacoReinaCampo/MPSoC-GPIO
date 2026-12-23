@@ -40,28 +40,32 @@
 
 import peripheral_wb_pkg::*;
 
+// Provide initial levels for the Wishbone slave outputs.
 module peripheral_bfm_slave_wb #(
+  // Set the widths of the Wishbone interface fields.
   parameter WB_ADDR_WIDTH = 32,
   parameter WB_DATA_WIDTH = 32,
-  parameter WB_SEL_WIDTH = 4
+  parameter WB_SEL_WIDTH  = 4
 ) (
-  input  wire                      wb_clk_i,
-  input  wire                      wb_rst_i,
-  input  wire [WB_ADDR_WIDTH-1:0]  wb_adr_i,
-  input  wire [WB_DATA_WIDTH-1:0]  wb_dat_i,
-  input  wire [WB_SEL_WIDTH-1:0]   wb_sel_i,
-  input  wire                      wb_we_i,
-  input  wire                      wb_cyc_i,
-  input  wire                      wb_stb_i,
-  input  wire [2:0]                wb_cti_i,
-  input  wire [1:0]                wb_bte_i,
-  output reg  [WB_DATA_WIDTH-1:0]  wb_dat_o,
-  output reg                       wb_ack_o,
-  output reg                       wb_err_o,
-  output reg                       wb_rty_o
+  // Wishbone clock, reset and bus signals.
+  input  wire                     wb_clk_i,
+  input  wire                     wb_rst_i,
+  input  wire [WB_ADDR_WIDTH-1:0] wb_adr_i,
+  input  wire [WB_DATA_WIDTH-1:0] wb_dat_i,
+  input  wire [ WB_SEL_WIDTH-1:0] wb_sel_i,
+  input  wire                     wb_we_i,
+  input  wire                     wb_cyc_i,
+  input  wire                     wb_stb_i,
+  input  wire [              2:0] wb_cti_i,
+  input  wire [              1:0] wb_bte_i,
+  output reg  [WB_DATA_WIDTH-1:0] wb_dat_o,
+  output reg                      wb_ack_o,
+  output reg                      wb_err_o,
+  output reg                      wb_rty_o
 );
 
-  initial begin
+  // Initialize all driven outputs at time zero.
+  initial begin : p_initialize_bus
     wb_dat_o = '0;
     wb_ack_o = '0;
     wb_err_o = '0;

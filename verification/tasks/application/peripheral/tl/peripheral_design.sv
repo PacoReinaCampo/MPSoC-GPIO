@@ -40,9 +40,12 @@
 
 import peripheral_tl_pkg::*;
 
+// Expose the TileLink GPIO signals to the testbench.
 module peripheral_design (
+  // Clock and reset for bus transfers.
   input  logic                       clk,
   input  logic                       rst_n,
+  // TileLink request and response signals.
   input  logic                       a_valid,
   output logic                       a_ready,
   input  logic [                2:0] a_opcode,
@@ -63,43 +66,46 @@ module peripheral_design (
   output logic                       d_denied,
   output logic [  TL_DATA_WIDTH-1:0] d_data,
   output logic                       d_corrupt,
+  // GPIO pin data, direction controls and interrupt status.
   output logic                       irq_o,
   input  logic [  TL_DATA_WIDTH-1:0] gpio_i,
   output logic [  TL_DATA_WIDTH-1:0] gpio_o,
   output logic [  TL_DATA_WIDTH-1:0] gpio_oe
 );
+
+  // Pass the testbench bus and GPIO pins through to the peripheral.
   peripheral_gpio_tl #(
-    .ADDR_WIDTH   (TL_ADDR_WIDTH),
-    .DATA_WIDTH   (TL_DATA_WIDTH),
-    .MASK_WIDTH   (TL_MASK_WIDTH),
-    .SIZE_WIDTH   (TL_SIZE_WIDTH),
-    .SOURCE_WIDTH (TL_SOURCE_WIDTH)
+    .ADDR_WIDTH  (TL_ADDR_WIDTH),
+    .DATA_WIDTH  (TL_DATA_WIDTH),
+    .MASK_WIDTH  (TL_MASK_WIDTH),
+    .SIZE_WIDTH  (TL_SIZE_WIDTH),
+    .SOURCE_WIDTH(TL_SOURCE_WIDTH)
   ) u_dut (
-    .clk       (clk),
-    .rst_n     (rst_n),
-    .a_valid   (a_valid),
-    .a_ready   (a_ready),
-    .a_opcode  (a_opcode),
-    .a_param   (a_param),
-    .a_size    (a_size),
-    .a_source  (a_source),
-    .a_address (a_address),
-    .a_mask    (a_mask),
-    .a_data    (a_data),
-    .a_corrupt (a_corrupt),
-    .d_valid   (d_valid),
-    .d_ready   (d_ready),
-    .d_opcode  (d_opcode),
-    .d_param   (d_param),
-    .d_size    (d_size),
-    .d_source  (d_source),
-    .d_sink    (d_sink),
-    .d_denied  (d_denied),
-    .d_data    (d_data),
-    .d_corrupt (d_corrupt),
-    .irq_o     (irq_o),
-    .gpio_i    (gpio_i),
-    .gpio_o    (gpio_o),
-    .gpio_oe   (gpio_oe)
+    .clk      (clk),
+    .rst_n    (rst_n),
+    .a_valid  (a_valid),
+    .a_ready  (a_ready),
+    .a_opcode (a_opcode),
+    .a_param  (a_param),
+    .a_size   (a_size),
+    .a_source (a_source),
+    .a_address(a_address),
+    .a_mask   (a_mask),
+    .a_data   (a_data),
+    .a_corrupt(a_corrupt),
+    .d_valid  (d_valid),
+    .d_ready  (d_ready),
+    .d_opcode (d_opcode),
+    .d_param  (d_param),
+    .d_size   (d_size),
+    .d_source (d_source),
+    .d_sink   (d_sink),
+    .d_denied (d_denied),
+    .d_data   (d_data),
+    .d_corrupt(d_corrupt),
+    .irq_o    (irq_o),
+    .gpio_i   (gpio_i),
+    .gpio_o   (gpio_o),
+    .gpio_oe  (gpio_oe)
   );
 endmodule

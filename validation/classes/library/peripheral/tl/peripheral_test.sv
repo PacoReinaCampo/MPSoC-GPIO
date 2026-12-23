@@ -38,22 +38,20 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Configure the TileLink GPIO test and start stimulus after reset.
 module peripheral_test (
+  // Shared bus for reset and transaction stimulus.
   peripheral_design_if vif
 );
+
+  // Handles used to configure and run the test.
   peripheral_environment environment;
 
-  initial begin
-    environment = new(vif);
-    apply_reset();
-    environment.agent.generator.count = 8;
-    environment.run();
-  end
-
+  // Initialize the bus inputs and release reset before the first transfer.
   task apply_reset();
     vif.rst_n     = 1'b0;
     vif.a_valid   = 1'b0;
-    vif.a_opcode  = TL_A_GET;
+    vif.a_opcode  = OPCODE_TL_A_GET;
     vif.a_param   = 3'h0;
     vif.a_size    = 2'd2;
     vif.a_source  = '0;
@@ -64,7 +62,15 @@ module peripheral_test (
     vif.d_ready   = 1'b1;
     vif.gpio_i    = '0;
     repeat (3) @(negedge vif.clk);
-    vif.rst_n     = 1'b1;
+    vif.rst_n = 1'b1;
     @(negedge vif.clk);
   endtask
+
+  // Apply reset before starting the transaction environment.
+  initial begin : p_start_test
+    environment = new(vif);
+    apply_reset();
+    environment.agent.generator.count = 8;
+    environment.run();
+  end
 endmodule

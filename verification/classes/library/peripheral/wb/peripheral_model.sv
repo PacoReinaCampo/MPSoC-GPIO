@@ -38,6 +38,7 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Import Wishbone definitions before including the interface and test components in dependency order.
 import peripheral_wb_pkg::*;
 
 `include "peripheral_interface.sv"

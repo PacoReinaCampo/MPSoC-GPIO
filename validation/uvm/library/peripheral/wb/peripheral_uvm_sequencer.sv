@@ -38,10 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Arbitrate Wishbone sequence items for the UVM driver.
 class peripheral_uvm_sequencer extends uvm_sequencer #(peripheral_uvm_sequence_item);
   `uvm_component_utils(peripheral_uvm_sequencer)
 
-  function new(string name = "sequencer", uvm_component parent = null);
+  // Pass the component identity and parent to UVM.
+  function new(input string name = "sequencer",  // UVM instance name.
+               input uvm_component parent = null);  // Parent in the UVM hierarchy.
     super.new(name, parent);
   endfunction
 endclass

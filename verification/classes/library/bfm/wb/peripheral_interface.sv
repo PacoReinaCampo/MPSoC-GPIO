@@ -38,9 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share Wishbone timing and transfer signals between the testbench and the Wishbone slave model.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic wb_clk_i
 );
+
+  // Wishbone transfer signals.
   logic                     wb_rst_i;
   logic [WB_ADDR_WIDTH-1:0] wb_adr_i;
   logic [WB_DATA_WIDTH-1:0] wb_dat_i;

@@ -38,23 +38,39 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Send write and read transactions to the APB4 sequencer.
 class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_item);
   `uvm_object_utils(peripheral_uvm_sequence)
+
+  // Writable GPIO registers in word address order.
+  localparam logic [31:0] MODE_ADDR = 32'h0000_0000;
+  localparam logic [31:0] DIR_ADDR = 32'h0000_0001;
+  localparam logic [31:0] OUT_ADDR = 32'h0000_0002;
+  localparam logic [31:0] TYPE_ADDR = 32'h0000_0004;
+  localparam logic [31:0] LVL0_ADDR = 32'h0000_0005;
+  localparam logic [31:0] LVL1_ADDR = 32'h0000_0006;
+  localparam logic [31:0] IRQ_ADDR = 32'h0000_0008;
+
+  // Number of write and read pairs to generate.
   int count;
 
-  function new(string name = "peripheral_uvm_sequence");
+  // Initialize the UVM object with its instance name.
+  function new(
+    /* UVM instance name. */ string name = "peripheral_uvm_sequence");
     super.new(name);
     count = 8;
   endfunction
 
+  // Send paired accesses and complete the sequence with a boundary case.
   task body();
+    // Sequence items and stimulus data for write and read pairs.
     peripheral_uvm_sequence_item tr;
-    logic [31:0] rw_addrs [0:6] = '{ 32'h0000_0000, 32'h0000_0001, 32'h0000_0002, 32'h0000_0004, 32'h0000_0005, 32'h0000_0006, 32'h0000_0008 };
+    logic [31:0] rw_addrs[0:6] = '{MODE_ADDR, DIR_ADDR, OUT_ADDR, TYPE_ADDR, LVL0_ADDR, LVL1_ADDR, IRQ_ADDR};
     logic [31:0] target;
 
     for (int i = 0; i < count; i++) begin
-      target = rw_addrs[i % 7];
-      tr = peripheral_uvm_sequence_item::type_id::create($sformatf("wr_%0d", i));
+      target = rw_addrs[i%7];
+      tr     = peripheral_uvm_sequence_item::type_id::create($sformatf("wr_%0d", i));
       start_item(tr);
       tr.is_write = 1'b1;
       tr.addr     = target;

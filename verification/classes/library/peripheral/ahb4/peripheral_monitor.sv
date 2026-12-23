@@ -38,26 +38,31 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture AHB-Lite transfers and forward observations to the scoreboard.
 class peripheral_monitor;
+
+  // Observed interface and destination for sampled transfers.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard, virtual peripheral_design_if vif);
+  // Bind the sampled interface and observation mailbox.
+  function new(input mailbox#(peripheral_transaction) monitor_to_scoreboard,  // Transactions for checking.
+               input virtual peripheral_design_if vif);  // Shared bus interface.
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    this.vif = vif;
+    this.vif                   = vif;
   endfunction
 
+  // Publish observed bus activity for independent checking.
   task run();
+    // Capture the transfer fields needed to reconstruct a transaction.
     peripheral_transaction tr;
     forever begin
       @(posedge vif.hclk);
-      if (vif.hresetn && vif.hsel && vif.hready &&
-          (vif.htrans == HTRANS_NONSEQ || vif.htrans == HTRANS_SEQ)) begin
-        tr = new();
+      if (vif.hresetn && vif.hsel && vif.hready && (vif.htrans == HTRANS_NONSEQ || vif.htrans == HTRANS_SEQ)) begin
+        tr          = new();
         tr.addr     = vif.haddr;
         tr.is_write = vif.hwrite;
-        tr.strb     = (vif.hsize == HSIZE_BYTE)  ? 4'b0001 :
-                      (vif.hsize == HSIZE_HWORD) ? 4'b0011 : 4'b1111;
+        tr.strb     = (vif.hsize == HSIZE_BYTE) ? 4'b0001 : (vif.hsize == HSIZE_HWORD) ? 4'b0011 : 4'b1111;
         @(posedge vif.hclk);
         if (vif.hreadyout === 1'b0) @(posedge vif.hclk);
         tr.wdata = vif.hwdata;

@@ -42,29 +42,39 @@
 
 import peripheral_bb_pkg::*;
 
-module peripheral_testbench;
+// Connect the Backbone slave model to the test interface and simulation clock.
+module peripheral_tb;
+
+  // The two-state clock starts low.
   bit mclk;
 
-  always #5 mclk = ~mclk;
+  // Toggle every five simulation time units for a ten-unit clock period.
+  always begin : p_bus_clock
+    #5 mclk = ~mclk;
+  end
 
-  peripheral_design_if vif (mclk);
+  // Distribute the generated clock to the shared bus interface.
+  peripheral_design_if u_bus (mclk);
 
+  // Connect the Backbone slave model to the test signals.
   peripheral_design #(
     .BASE_ADDR(BB_BASE_ADDR)
-  ) dut (
-    .per_dout(vif.per_dout),
-    .mclk    (vif.mclk),
-    .per_addr(vif.per_addr),
-    .per_din (vif.per_din),
-    .per_en  (vif.per_en),
-    .per_we  (vif.per_we),
-    .puc_rst (vif.puc_rst)
+  ) u_design (
+    .per_dout(u_bus.per_dout),
+    .mclk    (u_bus.mclk),
+    .per_addr(u_bus.per_addr),
+    .per_din (u_bus.per_din),
+    .per_en  (u_bus.per_en),
+    .per_we  (u_bus.per_we),
+    .puc_rst (u_bus.puc_rst)
   );
 
-  peripheral_test t1 (vif);
+  // Give the test access to the same interface as the device.
+  peripheral_test u_test (u_bus);
 
-  initial begin
+  // Record the complete testbench hierarchy in the VCD trace.
+  initial begin : p_wave_dump
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

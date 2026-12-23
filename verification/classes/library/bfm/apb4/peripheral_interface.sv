@@ -38,9 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share APB4 timing and transfer signals between the testbench and the APB4 slave model.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic pclk
 );
+
+  // APB4 transfer signals.
   logic                  presetn;
   logic [PADDR_SIZE-1:0] paddr;
   logic [           2:0] pprot;

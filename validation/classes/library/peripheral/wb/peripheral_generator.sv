@@ -38,30 +38,37 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Queue Wishbone write and read transactions for the driver.
 class peripheral_generator;
+
+  // Request queue and number of write and read pairs.
   mailbox #(peripheral_transaction) generator_to_driver;
   int count;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver);
+  // Connect the generator to the request mailbox.
+  function new(
+    /* Requests for the driver. */ mailbox#(peripheral_transaction) generator_to_driver);
     this.generator_to_driver = generator_to_driver;
-    this.count = 8;
+    this.count               = 8;
   endfunction
 
+  // Issue write and read pairs, followed by a boundary case.
   task run();
-    peripheral_transaction tr;
-    logic [ 7:0] rw_addrs [0:4] = '{ 8'h04, 8'h08, 8'h0C, 8'h10, 8'h14 };
-    logic [ 7:0] target;
+    // Transaction handles and stimulus data for write and read pairs.
+    peripheral_transaction       tr;
+    logic                  [7:0] rw_addrs[0:4] = '{8'h04, 8'h08, 8'h0C, 8'h10, 8'h14};
+    logic                  [7:0] target;
 
     for (int i = 0; i < count; i++) begin
-      target = rw_addrs[i % 5];
-      tr = new();
+      target      = rw_addrs[i%5];
+      tr          = new();
       tr.is_write = 1'b1;
       tr.addr     = target;
       tr.strb     = 4'b1111;
       tr.wdata    = 32'h1357_2468 ^ (32'(i) * 32'h0101_0101);
       generator_to_driver.put(tr);
 
-      tr = new();
+      tr          = new();
       tr.is_write = 1'b0;
       tr.addr     = target;
       tr.strb     = 4'b1111;
@@ -70,7 +77,7 @@ class peripheral_generator;
     end
 
     // Corner / error / out-of-range transaction
-    tr = new();
+    tr          = new();
     tr.is_write = 1'b0;
     tr.addr     = 8'h04;
     tr.strb     = 4'b0001;

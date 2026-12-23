@@ -38,57 +38,71 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Check Backbone GPIO responses against the state predicted from monitored writes.
 class peripheral_uvm_scoreboard extends uvm_scoreboard;
   `uvm_component_utils(peripheral_uvm_scoreboard)
+
+  // Reference data, comparison counters and monitor connection.
   uvm_analysis_imp #(peripheral_uvm_sequence_item, peripheral_uvm_scoreboard) item_collect_export;
-  logic [15:0] golden [0:63];
+  logic [15:0] golden[0:63];
   int compare_cnt;
   int errors;
   int expected_cnt;
 
-  function new(string name = "scoreboard", uvm_component parent = null);
+  // Pass the component identity and parent to UVM.
+  function new(input string name = "scoreboard",  // UVM instance name.
+               input uvm_component parent = null);  // Parent in the UVM hierarchy.
     super.new(name, parent);
     item_collect_export = new("item_collect_export", this);
-    compare_cnt  = 0;
-    errors       = 0;
-    expected_cnt = 17;
+    compare_cnt         = 0;
+    errors              = 0;
+    expected_cnt        = 17;
     for (int i = 0; i < 64; i++) golden[i] = '0;
   endfunction
 
-  function void write(peripheral_uvm_sequence_item tr);
+  // Update the reference model or compare the observed read response.
+  function void write(
+    /* Observed transfer. */ peripheral_uvm_sequence_item tr);
+    // Keep comparison data local to the current transaction.
     begin
-      string msg;
-        bit valid_a;
-        logic [5:0] idx;
-        valid_a = (tr.addr == 14'h0011 || tr.addr == 14'h0012 || tr.addr == 14'h000D ||
-                   tr.addr == 14'h000F || tr.addr == 14'h0019 || tr.addr == 14'h001B);
-        idx = tr.addr[5:0];
-        if (tr.is_write) begin
-          if (valid_a) begin
-            if (tr.strb[0]) golden[idx][ 7:0] = tr.wdata[ 7:0];
-            if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
-          end
-        end else begin
-          logic [15:0] exp_d;
-          exp_d = valid_a ? golden[idx] : 16'h0000;
-          if (tr.rdata !== exp_d) begin
-            msg = $sformatf("BB GPIO read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, exp_d);
-            errors++;
-            `uvm_error("SCOREBOARD", msg);
-          end
+      // Observed transaction and comparison state.
+      string       msg;
+      bit          valid_a;
+      logic  [5:0] idx;
+      valid_a = (tr.addr == 14'h0011 || tr.addr == 14'h0012 || tr.addr == 14'h000D || tr.addr == 14'h000F ||
+                 tr.addr == 14'h0019 || tr.addr == 14'h001B);
+      idx = tr.addr[5:0];
+      if (tr.is_write) begin
+        if (valid_a) begin
+          if (tr.strb[0]) golden[idx][7:0] = tr.wdata[7:0];
+          if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
         end
+      end else begin
+        // Predicted data for the current read.
+        logic [15:0] exp_d;
+        exp_d = valid_a ? golden[idx] : 16'h0000;
+        if (tr.rdata !== exp_d) begin
+          msg = $sformatf("BB GPIO read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, exp_d);
+          errors++;
+          `uvm_error("SCOREBOARD", msg);
+        end
+      end
       compare_cnt++;
     end
   endfunction
 
-  function void check_phase(uvm_phase phase);
+  // Check the final comparison count and reject mismatches.
+  function void check_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.check_phase(phase);
     if (errors != 0 || compare_cnt != expected_cnt)
-      `uvm_fatal(get_type_name(), $sformatf("UVM BB GPIO check failed: compared=%0d expected=%0d errors=%0d",
-                                            compare_cnt, expected_cnt, errors))
+      `uvm_fatal(get_type_name(), $sformatf(
+                 "UVM BB GPIO check failed: compared=%0d expected=%0d errors=%0d", compare_cnt, expected_cnt, errors))
   endfunction
 
-  function void report_phase(uvm_phase phase);
+  // Report the number of transfers checked.
+  function void report_phase(
+    /* Current UVM phase. */ uvm_phase phase);
     super.report_phase(phase);
     $display("Peripheral uvm BB GPIO PASS (%0d transactions)", compare_cnt);
   endfunction

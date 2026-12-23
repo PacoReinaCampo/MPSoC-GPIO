@@ -39,99 +39,134 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_ahb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_ahb4_pkg.all;
 
+-- Publish the AHB4 GPIO controller reference interface.
 package peripheral_types_model_pkg is
 
   component peripheral_types_model is
     port (
-    hclk      : in  std_logic;
-    hresetn   : in  std_logic;
-    hsel      : in  std_logic;
-    haddr     : in  std_logic_vector(31 downto 0);
-    hwdata    : in  std_logic_vector(31 downto 0);
-    hwrite    : in  std_logic;
-    hsize     : in  std_logic_vector(2 downto 0);
-    hburst    : in  std_logic_vector(2 downto 0);
-    hprot     : in  std_logic_vector(3 downto 0);
-    htrans    : in  std_logic_vector(1 downto 0);
-    hmastlock : in  std_logic;
-    hready    : in  std_logic;
-    hrdata    : out std_logic_vector(31 downto 0);
-    hreadyout : out std_logic;
-    hresp     : out std_logic;
-    irq_o     : out std_logic;
-    gpio_i    : in  std_logic_vector(31 downto 0);
-    gpio_o    : out std_logic_vector(31 downto 0);
-    gpio_oe   : out std_logic_vector(31 downto 0)
+      -- AHB4 clock, active-low reset and bus signals.
+      hclk      : in    std_logic;
+      hresetn   : in    std_logic;
+      hsel      : in    std_logic;
+      haddr     : in    std_logic_vector(31 downto 0);
+      hwdata    : in    std_logic_vector(31 downto 0);
+      hwrite    : in    std_logic;
+      hsize     : in    std_logic_vector(2 downto 0);
+      hburst    : in    std_logic_vector(2 downto 0);
+      hprot     : in    std_logic_vector(3 downto 0);
+      htrans    : in    std_logic_vector(1 downto 0);
+      hmastlock : in    std_logic;
+      hready    : in    std_logic;
+      hrdata    : out   std_logic_vector(31 downto 0);
+      hreadyout : out   std_logic;
+      hresp     : out   std_logic;
+      irq_o     : out   std_logic;
+      gpio_i    : in    std_logic_vector(31 downto 0);
+      gpio_o    : out   std_logic_vector(31 downto 0);
+      gpio_oe   : out   std_logic_vector(31 downto 0)
     );
   end component peripheral_types_model;
 
-  procedure check_gpio_word(
-    constant label_s : in string;
-    constant dut_val : in std_logic_vector(31 downto 0);
-    constant ref_val : in std_logic_vector(31 downto 0);
-    constant exp_val : in std_logic_vector(31 downto 0)
+  -- Compare the AHB4 results against the expected values.
+
+  procedure check_gpio_word (
+    -- Diagnostic context and values to compare.
+    constant LABEL_S : in string;
+    constant DUT_VAL : in std_logic_vector(31 downto 0);
+    constant REF_VAL : in std_logic_vector(31 downto 0);
+    constant EXP_VAL : in std_logic_vector(31 downto 0)
   );
 
 end package peripheral_types_model_pkg;
 
+-- Implement the shared AHB4 verification helpers.
+
 package body peripheral_types_model_pkg is
-  procedure check_gpio_word(
-    constant label_s : in string;
-    constant dut_val : in std_logic_vector(31 downto 0);
-    constant ref_val : in std_logic_vector(31 downto 0);
-    constant exp_val : in std_logic_vector(31 downto 0)
+
+  -- Compare the AHB4 results against the expected values.
+
+  procedure check_gpio_word (
+    -- Diagnostic context and values to compare.
+    constant LABEL_S : in string;
+    constant DUT_VAL : in std_logic_vector(31 downto 0);
+    constant REF_VAL : in std_logic_vector(31 downto 0);
+    constant EXP_VAL : in std_logic_vector(31 downto 0)
   ) is
   begin
-    assert dut_val = exp_val and ref_val = exp_val
-      report "AHB4 GPIO mismatch in " & label_s &
-             " dut=" & to_hstring(dut_val) & " exp=" & to_hstring(exp_val)
+
+    -- Check the AHB4 VAL result against the expected response.
+    a_dut_val : assert DUT_VAL = EXP_VAL and REF_VAL = EXP_VAL
+      report "AHB4 GPIO mismatch in " & LABEL_S &
+             " dut=" & to_hstring(DUT_VAL) & " exp=" & to_hstring(EXP_VAL)
       severity failure;
-  end procedure;
+
+  end procedure check_gpio_word;
+
 end package body peripheral_types_model_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_ahb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_ahb4_pkg.all;
+
+-- Provide reference outputs for the AHB4 GPIO controller checks.
 
 entity peripheral_types_model is
   port (
-    hclk      : in  std_logic;
-    hresetn   : in  std_logic;
-    hsel      : in  std_logic;
-    haddr     : in  std_logic_vector(31 downto 0);
-    hwdata    : in  std_logic_vector(31 downto 0);
-    hwrite    : in  std_logic;
-    hsize     : in  std_logic_vector(2 downto 0);
-    hburst    : in  std_logic_vector(2 downto 0);
-    hprot     : in  std_logic_vector(3 downto 0);
-    htrans    : in  std_logic_vector(1 downto 0);
-    hmastlock : in  std_logic;
-    hready    : in  std_logic;
-    hrdata    : out std_logic_vector(31 downto 0);
-    hreadyout : out std_logic;
-    hresp     : out std_logic;
-    irq_o     : out std_logic;
-    gpio_i    : in  std_logic_vector(31 downto 0);
-    gpio_o    : out std_logic_vector(31 downto 0);
-    gpio_oe   : out std_logic_vector(31 downto 0)
+    -- AHB4 clock, active-low reset and bus signals.
+    hclk      : in    std_logic;
+    hresetn   : in    std_logic;
+    hsel      : in    std_logic;
+    haddr     : in    std_logic_vector(31 downto 0);
+    hwdata    : in    std_logic_vector(31 downto 0);
+    hwrite    : in    std_logic;
+    hsize     : in    std_logic_vector(2 downto 0);
+    hburst    : in    std_logic_vector(2 downto 0);
+    hprot     : in    std_logic_vector(3 downto 0);
+    htrans    : in    std_logic_vector(1 downto 0);
+    hmastlock : in    std_logic;
+    hready    : in    std_logic;
+    hrdata    : out   std_logic_vector(31 downto 0);
+    hreadyout : out   std_logic;
+    hresp     : out   std_logic;
+    irq_o     : out   std_logic;
+    gpio_i    : in    std_logic_vector(31 downto 0);
+    gpio_o    : out   std_logic_vector(31 downto 0);
+    gpio_oe   : out   std_logic_vector(31 downto 0)
   );
 end entity peripheral_types_model;
 
+-- Decode register accesses and update the pin and interrupt state.
+
 architecture rtl of peripheral_types_model is
+
+  -- GPIO register words indexed by the decoded address.
+
   type reg_file_t is array (0 to 8) of std_logic_vector(31 downto 0);
-  signal regs        : reg_file_t := (others => (others => '0'));
-  signal sync0, sync1, in_dly : std_logic_vector(31 downto 0) := (others => '0');
-  signal r_edge, f_edge       : std_logic_vector(31 downto 0) := (others => '0');
-  signal act_q, wr_q, err_q   : std_logic := '0';
-  signal adr_q                : std_logic_vector(31 downto 0) := (others => '0');
-  signal sz_q                 : std_logic_vector(2 downto 0)  := HSIZE_WORD;
+
+  -- GPIO register bank and input history.
+  signal regs   : reg_file_t                    := (others => (others => '0'));
+  signal sync0  : std_logic_vector(31 downto 0) := (others => '0');
+  signal sync1  : std_logic_vector(31 downto 0) := (others => '0');
+  signal in_dly : std_logic_vector(31 downto 0) := (others => '0');
+  signal r_edge : std_logic_vector(31 downto 0) := (others => '0');
+  signal f_edge : std_logic_vector(31 downto 0) := (others => '0');
+  signal act_q  : std_logic                     := '0';
+  signal wr_q   : std_logic                     := '0';
+  signal err_q  : std_logic                     := '0';
+  signal adr_q  : std_logic_vector(31 downto 0) := (others => '0');
+  signal sz_q   : std_logic_vector(2 downto 0)  := HSIZE_WORD;
+
 begin
-  process (hclk, hresetn)
+
+  -- Update register contents, pin outputs and interrupt status.
+  p_gpio_registers : process (hclk, hresetn)
+
+    -- Byte enables and decoded register selection.
     variable be_v    : std_logic_vector(3 downto 0);
     variable idx_q   : integer;
     variable idx_in  : integer;
@@ -139,7 +174,9 @@ begin
     variable tr_st   : std_logic_vector(31 downto 0);
     variable nxt_val : std_logic_vector(31 downto 0);
     variable irq_v   : std_logic;
+
   begin
+
     if hresetn = '0' then
       regs      <= (others => (others => '0'));
       sync0     <= (others => '0');
@@ -159,12 +196,15 @@ begin
       gpio_oe   <= (others => '0');
       irq_o     <= '0';
     elsif rising_edge(hclk) then
+
       for n in 0 to 31 loop
+
         if regs(4)(n) = '1' then
           tr_st(n) := (regs(5)(n) and f_edge(n)) or (regs(6)(n) and r_edge(n));
         else
           tr_st(n) := (regs(5)(n) and not regs(3)(n)) or (regs(6)(n) and regs(3)(n));
         end if;
+
       end loop;
 
       regs(7) <= regs(7) or tr_st;
@@ -176,6 +216,7 @@ begin
       f_edge  <= in_dly and not regs(3);
 
       for n in 0 to 31 loop
+
         if regs(0)(n) = '1' then
           gpio_o(n)  <= '0';
           gpio_oe(n) <= regs(1)(n) and not regs(2)(n);
@@ -183,26 +224,43 @@ begin
           gpio_o(n)  <= regs(2)(n);
           gpio_oe(n) <= regs(1)(n);
         end if;
+
       end loop;
 
       irq_v := '0';
+
       for n in 0 to 31 loop
+
         irq_v := irq_v or (regs(8)(n) and regs(7)(n));
+
       end loop;
+
       irq_o <= irq_v;
 
       case sz_q is
+
         when HSIZE_BYTE =>
+
           case adr_q(1 downto 0) is
-            when "00"   => be_v := "0001";
-            when "01"   => be_v := "0010";
-            when "10"   => be_v := "0100";
+
+            when "00" => be_v := "0001";
+
+            when "01" => be_v := "0010";
+
+            when "10" => be_v := "0100";
+
             when others => be_v := "1000";
+
           end case;
+
         when HSIZE_HWORD =>
+
           if adr_q(1) = '1' then be_v := "1100"; else be_v := "0011"; end if;
+
         when others =>
+
           be_v := "1111";
+
       end case;
 
       if err_q = '1' then
@@ -211,26 +269,34 @@ begin
         hresp     <= HRESP_ERROR;
         act_q     <= '0';
       else
-        idx_q := to_integer(unsigned(adr_q(5 downto 2)));
+        idx_q   := to_integer(unsigned(adr_q(5 downto 2)));
         nxt_val := (others => '0');
         if act_q = '1' and wr_q = '1' and hready = '1' and idx_q <= 8 then
           if idx_q = 7 then
             nxt_val := regs(7);
+
             for b in 0 to 3 loop
+
               if be_v(b) = '1' then
-                nxt_val(8*b+7 downto 8*b) := regs(7)(8*b+7 downto 8*b) and not hwdata(8*b+7 downto 8*b);
+                nxt_val(8 * b + 7 downto 8 * b) := regs(7)(8 * b + 7 downto 8 * b) and not hwdata(8 * b + 7 downto 8 * b);
               end if;
+
             end loop;
+
             nxt_val := nxt_val or tr_st;
             regs(7) <= nxt_val;
           else
             if idx_q = 3 then idx_q := 2; end if;
-            nxt_val := regs(idx_q);
+            nxt_val                 := regs(idx_q);
+
             for b in 0 to 3 loop
+
               if be_v(b) = '1' then
-                nxt_val(8*b+7 downto 8*b) := hwdata(8*b+7 downto 8*b);
+                nxt_val(8 * b + 7 downto 8 * b) := hwdata(8 * b + 7 downto 8 * b);
               end if;
+
             end loop;
+
             regs(idx_q) <= nxt_val;
           end if;
         end if;
@@ -267,5 +333,7 @@ begin
         end if;
       end if;
     end if;
-  end process;
+
+  end process p_gpio_registers;
+
 end architecture rtl;

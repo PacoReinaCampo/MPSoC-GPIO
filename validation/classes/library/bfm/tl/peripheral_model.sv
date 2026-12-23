@@ -38,6 +38,7 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Import TileLink definitions before including the interface and test components in dependency order.
 import peripheral_tl_pkg::*;
 
 `include "peripheral_interface.sv"

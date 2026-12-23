@@ -42,38 +42,48 @@
 
 import peripheral_ahb4_pkg::*;
 
-module peripheral_testbench;
+// Connect the AHB-Lite GPIO to the test interface and simulation clock.
+module peripheral_tb;
+
+  // The two-state clock starts low.
   bit hclk;
-  always #5 hclk = ~hclk;
 
-  peripheral_design_if vif (hclk);
+  // Toggle every five simulation time units for a ten-unit clock period.
+  always begin : p_bus_clock
+    #5 hclk = ~hclk;
+  end
 
-  peripheral_design dut (
-    .hclk      (vif.hclk),
-    .hresetn   (vif.hresetn),
-    .hsel      (vif.hsel),
-    .haddr     (vif.haddr),
-    .htrans    (vif.htrans),
-    .hwrite    (vif.hwrite),
-    .hsize     (vif.hsize),
-    .hburst    (vif.hburst),
-    .hprot     (vif.hprot),
-    .hmastlock (vif.hmastlock),
-    .hwdata    (vif.hwdata),
-    .hready    (vif.hready),
-    .hreadyout (vif.hreadyout),
-    .hresp     (vif.hresp),
-    .hrdata    (vif.hrdata),
-    .irq_o     (vif.irq_o),
-    .gpio_i    (vif.gpio_i),
-    .gpio_o    (vif.gpio_o),
-    .gpio_oe   (vif.gpio_oe)
+  // Distribute the generated clock to the shared bus interface.
+  peripheral_design_if u_interface (hclk);
+
+  // Connect the AHB-Lite GPIO to the test signals.
+  peripheral_design u_design (
+    .hclk     (u_interface.hclk),
+    .hresetn  (u_interface.hresetn),
+    .hsel     (u_interface.hsel),
+    .haddr    (u_interface.haddr),
+    .htrans   (u_interface.htrans),
+    .hwrite   (u_interface.hwrite),
+    .hsize    (u_interface.hsize),
+    .hburst   (u_interface.hburst),
+    .hprot    (u_interface.hprot),
+    .hmastlock(u_interface.hmastlock),
+    .hwdata   (u_interface.hwdata),
+    .hready   (u_interface.hready),
+    .hreadyout(u_interface.hreadyout),
+    .hresp    (u_interface.hresp),
+    .hrdata   (u_interface.hrdata),
+    .irq_o    (u_interface.irq_o),
+    .gpio_i   (u_interface.gpio_i),
+    .gpio_o   (u_interface.gpio_o),
+    .gpio_oe  (u_interface.gpio_oe)
   );
 
-  initial begin
+  // Record the bus trace and execute the interface stimulus.
+  initial begin : p_directed_test
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
-    vif.run();
+    $dumpvars(0, peripheral_tb);
+    u_interface.run();
     $display("Peripheral tasks AHB4 GPIO PASS");
     $finish;
   end

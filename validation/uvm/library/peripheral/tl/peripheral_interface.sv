@@ -38,9 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share TileLink timing and transfer signals between the testbench and the TileLink GPIO.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic clk
 );
+
+  // TileLink transfer signals.
   logic                       rst_n;
   logic                       a_valid;
   logic                       a_ready;
@@ -62,8 +66,10 @@ interface peripheral_design_if (
   logic                       d_denied;
   logic [  TL_DATA_WIDTH-1:0] d_data;
   logic                       d_corrupt;
-  logic                       irq_o;
-  logic [  TL_DATA_WIDTH-1:0] gpio_i;
-  logic [  TL_DATA_WIDTH-1:0] gpio_o;
-  logic [  TL_DATA_WIDTH-1:0] gpio_oe;
+
+  // GPIO pin data, direction controls and interrupt status.
+  logic                     irq_o;
+  logic [TL_DATA_WIDTH-1:0] gpio_i;
+  logic [TL_DATA_WIDTH-1:0] gpio_o;
+  logic [TL_DATA_WIDTH-1:0] gpio_oe;
 endinterface

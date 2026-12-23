@@ -39,77 +39,84 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
+  use ieee.std_logic_1164.all;
+
+-- Adapt the packaged AXI4 ports to the GPIO core.
 
 entity peripheral_gpio_axi4_vhdl is
   port (
-    s_axi_aclk     : in  std_logic;
-    s_axi_aresetn  : in  std_logic;
+    -- AXI4 clock, active-low reset and bus signals.
+    s_axi_aclk    : in    std_logic;
+    s_axi_aresetn : in    std_logic;
 
     -- External GPIO Interface
-    gpio_i         : in  std_logic_vector(31 downto 0);
-    gpio_o         : out std_logic_vector(31 downto 0);
-    gpio_oe        : out std_logic_vector(31 downto 0);
+    gpio_i  : in    std_logic_vector(31 downto 0);
+    gpio_o  : out   std_logic_vector(31 downto 0);
+    gpio_oe : out   std_logic_vector(31 downto 0);
 
     -- Interrupt
-    irq            : out std_logic;
+    -- GPIO interrupt and pad connections.
+    irq : out   std_logic;
 
     -- AXI4 Write Address Channel (AW)
-    s_axi_awid     : in  std_logic_vector(3 downto 0);
-    s_axi_awaddr   : in  std_logic_vector(11 downto 0);
-    s_axi_awlen    : in  std_logic_vector(7 downto 0);
-    s_axi_awsize   : in  std_logic_vector(2 downto 0);
-    s_axi_awburst  : in  std_logic_vector(1 downto 0);
-    s_axi_awlock   : in  std_logic;
-    s_axi_awcache  : in  std_logic_vector(3 downto 0);
-    s_axi_awprot   : in  std_logic_vector(2 downto 0);
-    s_axi_awqos    : in  std_logic_vector(3 downto 0);
-    s_axi_awregion : in  std_logic_vector(3 downto 0);
-    s_axi_awvalid  : in  std_logic;
-    s_axi_awready  : out std_logic;
+    s_axi_awid     : in    std_logic_vector(3 downto 0);
+    s_axi_awaddr   : in    std_logic_vector(11 downto 0);
+    s_axi_awlen    : in    std_logic_vector(7 downto 0);
+    s_axi_awsize   : in    std_logic_vector(2 downto 0);
+    s_axi_awburst  : in    std_logic_vector(1 downto 0);
+    s_axi_awlock   : in    std_logic;
+    s_axi_awcache  : in    std_logic_vector(3 downto 0);
+    s_axi_awprot   : in    std_logic_vector(2 downto 0);
+    s_axi_awqos    : in    std_logic_vector(3 downto 0);
+    s_axi_awregion : in    std_logic_vector(3 downto 0);
+    s_axi_awvalid  : in    std_logic;
+    s_axi_awready  : out   std_logic;
 
     -- AXI4 Write Data Channel (W)
-    s_axi_wdata    : in  std_logic_vector(31 downto 0);
-    s_axi_wstrb    : in  std_logic_vector(3 downto 0);
-    s_axi_wlast    : in  std_logic;
-    s_axi_wvalid   : in  std_logic;
-    s_axi_wready   : out std_logic;
+    s_axi_wdata  : in    std_logic_vector(31 downto 0);
+    s_axi_wstrb  : in    std_logic_vector(3 downto 0);
+    s_axi_wlast  : in    std_logic;
+    s_axi_wvalid : in    std_logic;
+    s_axi_wready : out   std_logic;
 
     -- AXI4 Write Response Channel (B)
-    s_axi_bid      : out std_logic_vector(3 downto 0);
-    s_axi_bresp    : out std_logic_vector(1 downto 0);
-    s_axi_bvalid   : out std_logic;
-    s_axi_bready   : in  std_logic;
+    s_axi_bid    : out   std_logic_vector(3 downto 0);
+    s_axi_bresp  : out   std_logic_vector(1 downto 0);
+    s_axi_bvalid : out   std_logic;
+    s_axi_bready : in    std_logic;
 
     -- AXI4 Read Address Channel (AR)
-    s_axi_arid     : in  std_logic_vector(3 downto 0);
-    s_axi_araddr   : in  std_logic_vector(11 downto 0);
-    s_axi_arlen    : in  std_logic_vector(7 downto 0);
-    s_axi_arsize   : in  std_logic_vector(2 downto 0);
-    s_axi_arburst  : in  std_logic_vector(1 downto 0);
-    s_axi_arlock   : in  std_logic;
-    s_axi_arcache  : in  std_logic_vector(3 downto 0);
-    s_axi_arprot   : in  std_logic_vector(2 downto 0);
-    s_axi_arqos    : in  std_logic_vector(3 downto 0);
-    s_axi_arregion : in  std_logic_vector(3 downto 0);
-    s_axi_arvalid  : in  std_logic;
-    s_axi_arready  : out std_logic;
+    s_axi_arid     : in    std_logic_vector(3 downto 0);
+    s_axi_araddr   : in    std_logic_vector(11 downto 0);
+    s_axi_arlen    : in    std_logic_vector(7 downto 0);
+    s_axi_arsize   : in    std_logic_vector(2 downto 0);
+    s_axi_arburst  : in    std_logic_vector(1 downto 0);
+    s_axi_arlock   : in    std_logic;
+    s_axi_arcache  : in    std_logic_vector(3 downto 0);
+    s_axi_arprot   : in    std_logic_vector(2 downto 0);
+    s_axi_arqos    : in    std_logic_vector(3 downto 0);
+    s_axi_arregion : in    std_logic_vector(3 downto 0);
+    s_axi_arvalid  : in    std_logic;
+    s_axi_arready  : out   std_logic;
 
     -- AXI4 Read Data Channel (R)
-    s_axi_rid      : out std_logic_vector(3 downto 0);
-    s_axi_rdata    : out std_logic_vector(31 downto 0);
-    s_axi_rresp    : out std_logic_vector(1 downto 0);
-    s_axi_rlast    : out std_logic;
-    s_axi_rvalid   : out std_logic;
-    s_axi_rready   : in  std_logic
-    );
-end peripheral_gpio_axi4_vhdl;
+    s_axi_rid    : out   std_logic_vector(3 downto 0);
+    s_axi_rdata  : out   std_logic_vector(31 downto 0);
+    s_axi_rresp  : out   std_logic_vector(1 downto 0);
+    s_axi_rlast  : out   std_logic;
+    s_axi_rvalid : out   std_logic;
+    s_axi_rready : in    std_logic
+  );
+end entity peripheral_gpio_axi4_vhdl;
+
+-- Connect the fixed IP interface to the parameterized register bank.
 
 architecture rtl of peripheral_gpio_axi4_vhdl is
+
 begin
 
   -- The AXI interconnect selects a 4 KB page. The GPIO decodes local byte offsets.
-  peripheral_gpio_axi4_i : entity work.peripheral_gpio_axi4
+  u_peripheral_gpio_axi4 : entity work.peripheral_gpio_axi4
     port map (
       aclk     => s_axi_aclk,
       aresetn  => s_axi_aresetn,
@@ -156,5 +163,6 @@ begin
       rlast    => s_axi_rlast,
       rvalid   => s_axi_rvalid,
       rready   => s_axi_rready
-      );
-end rtl;
+    );
+
+end architecture rtl;

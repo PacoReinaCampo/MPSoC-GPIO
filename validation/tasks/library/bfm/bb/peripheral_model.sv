@@ -40,9 +40,13 @@
 
 import peripheral_bb_pkg::*;
 
+// Share Backbone timing and transfer signals between the testbench and the Backbone slave model.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic mclk
 );
+
+  // Backbone transfer signals.
   logic                     puc_rst;
   logic [BB_ADDR_WIDTH-1:0] per_addr;
   logic [BB_DATA_WIDTH-1:0] per_din;
@@ -50,6 +54,7 @@ interface peripheral_design_if (
   logic [  BB_WE_WIDTH-1:0] per_we;
   logic [BB_DATA_WIDTH-1:0] per_dout;
 
+  // Set idle bus values and hold reset across clock edges.
   task automatic reset_bus;
     puc_rst  = 1'b1;
     per_addr = '0;
@@ -61,44 +66,45 @@ interface peripheral_design_if (
     @(negedge mclk);
   endtask
 
-  task automatic write_reg(
-    input logic [BB_ADDR_WIDTH-1:0] address,
-    input logic [BB_DATA_WIDTH-1:0] value,
-    input logic [  BB_WE_WIDTH-1:0] we
-  );
+  // Drive selected byte lanes and check the shared read bus during the write.
+  task automatic write_reg(input logic [BB_ADDR_WIDTH-1:0] address,  // Bus address.
+                           input logic [BB_DATA_WIDTH-1:0] value,  // Write data.
+                           input logic [BB_WE_WIDTH-1:0] we);  // Byte write enables.
     @(negedge mclk);
     per_addr = address;
     per_din  = value;
     per_en   = 1'b1;
     per_we   = we;
     #1;
-    if (per_dout !== 16'h0000)
-      $fatal(1, "BB per_dout must be 0x0000 during write at %h, got %h", address, per_dout);
+    if (per_dout !== 16'h0000) $fatal(1, "BB per_dout must be 0x0000 during write at %h, got %h", address, per_dout);
     @(posedge mclk);
     @(negedge mclk);
     per_en = 1'b0;
     per_we = 2'b00;
   endtask
 
-  task automatic read_reg(
-    input logic [BB_ADDR_WIDTH-1:0] address,
-    input logic [BB_DATA_WIDTH-1:0] expected
-  );
+  // Check combinational read data while the register is selected.
+  task automatic read_reg(input logic [BB_ADDR_WIDTH-1:0] address,  // Bus address.
+                          input logic [BB_DATA_WIDTH-1:0] expected);  // Expected read data.
     @(negedge mclk);
     per_addr = address;
     per_din  = 16'h0000;
     per_en   = 1'b1;
     per_we   = 2'b00;
     #1;
-    if (per_dout !== expected)
-      $fatal(1, "BB read at %h returned %h, expected %h", address, per_dout, expected);
+    if (per_dout !== expected) $fatal(1, "BB read at %h returned %h, expected %h", address, per_dout, expected);
     @(posedge mclk);
     @(negedge mclk);
     per_en = 1'b0;
   endtask
 
+  // Reset the Backbone slave model and execute the directed transfer checks.
   task automatic run;
-    reset_bus();
+    // Complete reset before starting directed accesses.
+    begin : blk_bus_reset
+      reset_bus();  // Drive the idle bus values during reset.
+    end
+
     // Verify reset values
     read_reg(BB_BASE_WORD + 14'd0, 16'h0000);
     read_reg(BB_BASE_WORD + 14'd1, 16'h0000);
@@ -107,16 +113,16 @@ interface peripheral_design_if (
     write_reg(BB_BASE_WORD + 14'd1, 16'h96a5, 2'b11);
     write_reg(BB_BASE_WORD + 14'd2, 16'h5a69, 2'b11);
     write_reg(BB_BASE_WORD + 14'd3, 16'habcd, 2'b11);
-    read_reg (BB_BASE_WORD + 14'd0, 16'h1234);
-    read_reg (BB_BASE_WORD + 14'd1, 16'h96a5);
-    read_reg (BB_BASE_WORD + 14'd2, 16'h5a69);
-    read_reg (BB_BASE_WORD + 14'd3, 16'habcd);
+    read_reg(BB_BASE_WORD + 14'd0, 16'h1234);
+    read_reg(BB_BASE_WORD + 14'd1, 16'h96a5);
+    read_reg(BB_BASE_WORD + 14'd2, 16'h5a69);
+    read_reg(BB_BASE_WORD + 14'd3, 16'habcd);
     // Byte-lane writes (per_we[0] low byte, per_we[1] high byte)
     write_reg(BB_BASE_WORD + 14'd0, 16'h00ef, 2'b01);
-    read_reg (BB_BASE_WORD + 14'd0, 16'h12ef);
+    read_reg(BB_BASE_WORD + 14'd0, 16'h12ef);
     write_reg(BB_BASE_WORD + 14'd1, 16'hbe00, 2'b10);
-    read_reg (BB_BASE_WORD + 14'd1, 16'hbea5);
+    read_reg(BB_BASE_WORD + 14'd1, 16'hbea5);
     // Unselected address must drive 0x0000 (openMSP430 OR-bus)
-    read_reg (14'h0010, 16'h0000);
+    read_reg(14'h0010, 16'h0000);
   endtask
 endinterface

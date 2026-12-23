@@ -38,18 +38,16 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Configure the APB4 slave model test and start stimulus after reset.
 module peripheral_test (
+  // Shared bus for reset and transaction stimulus.
   peripheral_design_if vif
 );
+
+  // Handles used to configure and run the test.
   peripheral_environment environment;
 
-  initial begin
-    environment = new(vif);
-    apply_reset();
-    environment.agent.generator.count = 8;
-    environment.run();
-  end
-
+  // Initialize the bus inputs and release reset before the first transfer.
   task apply_reset();
     vif.presetn = 1'b0;
     vif.paddr   = '0;
@@ -63,4 +61,12 @@ module peripheral_test (
     vif.presetn = 1'b1;
     @(negedge vif.pclk);
   endtask
+
+  // Apply reset before starting the transaction environment.
+  initial begin : p_start_test
+    environment = new(vif);
+    apply_reset();
+    environment.agent.generator.count = 8;
+    environment.run();
+  end
 endmodule

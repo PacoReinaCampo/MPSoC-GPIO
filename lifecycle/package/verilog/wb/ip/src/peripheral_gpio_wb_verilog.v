@@ -38,45 +38,47 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the packaged Wishbone interface and GPIO pins to the peripheral core.
 module peripheral_gpio_wb_verilog (
   // Common and peripheral signals
-  input  wire         wb_clk_i,
-  input  wire         wb_rst_i,
-  output wire         wb_inta_o,
-  input  wire [ 31:0] aux_i,
-  input  wire [ 31:0] ext_pad_i,
-  output wire [ 31:0] ext_pad_o,
-  output wire [ 31:0] ext_padoe_o,
+  input  wire        wb_clk_i,
+  input  wire        wb_rst_i,
+  output wire        wb_inta_o,
+  input  wire [31:0] aux_i,
+  input  wire [31:0] ext_pad_i,
+  output wire [31:0] ext_pad_o,
+  output wire [31:0] ext_padoe_o,
 
   // Wishbone slave interface
-  input  wire         s_wb_cyc,
-  input  wire [  7:0] s_wb_adr,
-  input  wire [ 31:0] s_wb_dat_mosi,
-  input  wire [  3:0] s_wb_sel,
-  input  wire         s_wb_we,
-  input  wire         s_wb_stb,
-  output wire [ 31:0] s_wb_dat_miso,
-  output wire         s_wb_ack,
-  output wire         s_wb_err
+  input  wire        s_wb_cyc,
+  input  wire [ 7:0] s_wb_adr,
+  input  wire [31:0] s_wb_dat_mosi,
+  input  wire [ 3:0] s_wb_sel,
+  input  wire        s_wb_we,
+  input  wire        s_wb_stb,
+  output wire [31:0] s_wb_dat_miso,
+  output wire        s_wb_ack,
+  output wire        s_wb_err
 );
 
+  // Route the packaged pins to the corresponding core ports.
   peripheral_gpio_wb u_peripheral (
-    .wb_clk_i               (wb_clk_i),
-    .wb_rst_i               (wb_rst_i),
-    .wb_cyc_i               (s_wb_cyc),
-    .wb_adr_i               (s_wb_adr),
-    .wb_dat_i               (s_wb_dat_mosi),
-    .wb_sel_i               (s_wb_sel),
-    .wb_we_i                (s_wb_we),
-    .wb_stb_i               (s_wb_stb),
-    .wb_dat_o               (s_wb_dat_miso),
-    .wb_ack_o               (s_wb_ack),
-    .wb_err_o               (s_wb_err),
-    .wb_inta_o              (wb_inta_o),
-    .aux_i                  (aux_i),
-    .ext_pad_i              (ext_pad_i),
-    .ext_pad_o              (ext_pad_o),
-    .ext_padoe_o            (ext_padoe_o)
+    .wb_clk_i   (wb_clk_i),
+    .wb_rst_i   (wb_rst_i),
+    .wb_cyc_i   (s_wb_cyc),
+    .wb_adr_i   (s_wb_adr),
+    .wb_dat_i   (s_wb_dat_mosi),
+    .wb_sel_i   (s_wb_sel),
+    .wb_we_i    (s_wb_we),
+    .wb_stb_i   (s_wb_stb),
+    .wb_dat_o   (s_wb_dat_miso),
+    .wb_ack_o   (s_wb_ack),
+    .wb_err_o   (s_wb_err),
+    .wb_inta_o  (wb_inta_o),
+    .aux_i      (aux_i),
+    .ext_pad_i  (ext_pad_i),
+    .ext_pad_o  (ext_pad_o),
+    .ext_padoe_o(ext_padoe_o)
   );
 
 endmodule

@@ -38,23 +38,30 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture TileLink transfers and forward observations to the scoreboard.
 class peripheral_monitor;
+
+  // Observed interface and destination for sampled transfers.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard, virtual peripheral_design_if vif);
+  // Bind the sampled interface and observation mailbox.
+  function new(input mailbox#(peripheral_transaction) monitor_to_scoreboard,  // Transactions for checking.
+               input virtual peripheral_design_if vif);  // Shared bus interface.
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    this.vif = vif;
+    this.vif                   = vif;
   endfunction
 
+  // Publish observed bus activity for independent checking.
   task run();
+    // Capture the transfer fields needed to reconstruct a transaction.
     peripheral_transaction tr;
     forever begin
       @(posedge vif.clk);
       if (vif.rst_n && vif.a_valid && vif.a_ready) begin
-        tr = new();
+        tr          = new();
         tr.addr     = vif.a_address;
-        tr.is_write = (vif.a_opcode == TL_A_PUT_FULL_DATA || vif.a_opcode == TL_A_PUT_PARTIAL_DATA);
+        tr.is_write = (vif.a_opcode == OPCODE_TL_A_PUT_FULL_DATA || vif.a_opcode == OPCODE_TL_A_PUT_PARTIAL_DATA);
         tr.strb     = vif.a_mask;
         tr.wdata    = vif.a_data;
         do @(posedge vif.clk); while (!(vif.d_valid && vif.d_ready));

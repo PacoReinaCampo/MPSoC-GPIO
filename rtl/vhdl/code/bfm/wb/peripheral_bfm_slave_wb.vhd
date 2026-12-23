@@ -39,39 +39,47 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_wb_pkg.all;
 
-use work.peripheral_wb_pkg.all;
+-- Static Wishbone target for bus integration.
 
 entity peripheral_bfm_slave_wb is
   generic (
+    -- Wishbone interface dimensions in bits.
     WB_ADDR_WIDTH : integer := 32;
     WB_DATA_WIDTH : integer := 32;
-    WB_SEL_WIDTH : integer := 4
+    WB_SEL_WIDTH  : integer := 4
   );
   port (
-    wb_clk_i   : in  std_logic;
-    wb_rst_i   : in  std_logic;
-    wb_adr_i   : in  std_logic_vector(WB_ADDR_WIDTH-1 downto 0);
-    wb_dat_i   : in  std_logic_vector(WB_DATA_WIDTH-1 downto 0);
-    wb_sel_i   : in  std_logic_vector(WB_SEL_WIDTH-1 downto 0);
-    wb_we_i    : in  std_logic;
-    wb_cyc_i   : in  std_logic;
-    wb_stb_i   : in  std_logic;
-    wb_cti_i   : in  std_logic_vector(2 downto 0);
-    wb_bte_i   : in  std_logic_vector(1 downto 0);
-    wb_dat_o   : out std_logic_vector(WB_DATA_WIDTH-1 downto 0);
-    wb_ack_o   : out std_logic;
-    wb_err_o   : out std_logic;
-    wb_rty_o   : out std_logic
+    -- Wishbone clock, reset and bus signals.
+    wb_clk_i : in    std_logic;
+    wb_rst_i : in    std_logic;
+    wb_adr_i : in    std_logic_vector(WB_ADDR_WIDTH - 1 downto 0);
+    wb_dat_i : in    std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
+    wb_sel_i : in    std_logic_vector(WB_SEL_WIDTH - 1 downto 0);
+    wb_we_i  : in    std_logic;
+    wb_cyc_i : in    std_logic;
+    wb_stb_i : in    std_logic;
+    wb_cti_i : in    std_logic_vector(2 downto 0);
+    wb_bte_i : in    std_logic_vector(1 downto 0);
+    wb_dat_o : out   std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
+    wb_ack_o : out   std_logic;
+    wb_err_o : out   std_logic;
+    wb_rty_o : out   std_logic
   );
-end peripheral_bfm_slave_wb;
+end entity peripheral_bfm_slave_wb;
+
+-- Tie the bus outputs to fixed levels without issuing transactions.
 
 architecture rtl of peripheral_bfm_slave_wb is
+
 begin
-  wb_dat_o   <= (others => '0');
-  wb_ack_o   <= '0';
-  wb_err_o   <= '0';
-  wb_rty_o   <= '0';
-end rtl;
+
+  wb_dat_o <= (others => '0');
+  wb_ack_o <= '0';
+  wb_err_o <= '0';
+  wb_rty_o <= '0';
+
+end architecture rtl;

@@ -38,36 +38,46 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Check Backbone GPIO responses against the state predicted from monitored writes.
 class peripheral_scoreboard;
+
+  // Reference data, comparison counters and monitor connection.
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
-  logic [15:0] golden [0:63];
+  logic [15:0] golden[0:63];
   int compare_cnt;
   int errors;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard);
+  // Initialize the reference model and connect the observation mailbox.
+  function new(
+    /* Transactions for checking. */ mailbox#(peripheral_transaction) monitor_to_scoreboard);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    this.compare_cnt = 0;
-    this.errors      = 0;
+    this.compare_cnt           = 0;
+    this.errors                = 0;
     for (int i = 0; i < 64; i++) golden[i] = '0;
   endfunction
 
+  // Consume monitor observations in order and track comparison errors.
   task run();
+    // Observed transaction and comparison state.
     peripheral_transaction tr;
-    string msg;
+    string                 msg;
     forever begin
       monitor_to_scoreboard.get(tr);
+      // Keep comparison data local to the current transaction.
       begin
-        bit valid_a;
+        // Resolve the target register or memory address.
+        bit         valid_a;
         logic [5:0] idx;
-        valid_a = (tr.addr == 14'h0011 || tr.addr == 14'h0012 || tr.addr == 14'h000D ||
-                   tr.addr == 14'h000F || tr.addr == 14'h0019 || tr.addr == 14'h001B);
+        valid_a = (tr.addr == 14'h0011 || tr.addr == 14'h0012 || tr.addr == 14'h000D || tr.addr == 14'h000F ||
+                   tr.addr == 14'h0019 || tr.addr == 14'h001B);
         idx = tr.addr[5:0];
         if (tr.is_write) begin
           if (valid_a) begin
-            if (tr.strb[0]) golden[idx][ 7:0] = tr.wdata[ 7:0];
+            if (tr.strb[0]) golden[idx][7:0] = tr.wdata[7:0];
             if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
           end
         end else begin
+          // Predicted data for the current read.
           logic [15:0] exp_d;
           exp_d = valid_a ? golden[idx] : 16'h0000;
           if (tr.rdata !== exp_d) begin

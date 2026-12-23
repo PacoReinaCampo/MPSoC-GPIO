@@ -38,46 +38,49 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the packaged APB4 interface and GPIO pins to the peripheral core.
 module peripheral_gpio_apb4_verilog (
   // Common and peripheral signals
-  input  wire         PRESETn,
-  input  wire         PCLK,
-  output wire         irq_o,
-  input  wire [ 31:0] gpio_i,
-  output wire [ 31:0] gpio_o,
-  output wire [ 31:0] gpio_oe,
+  input  wire        presetn,
+  input  wire        pclk,
+  // Interrupt from the enabled status bits.
+  output wire        irq_o,
+  input  wire [31:0] gpio_i,
+  output wire [31:0] gpio_o,
+  output wire [31:0] gpio_oe,
 
   // APB4 slave interface
-  input  wire [ 31:0] s_apb4_paddr,
-  input  wire         s_apb4_psel,
-  input  wire         s_apb4_penable,
-  input  wire         s_apb4_pwrite,
-  input  wire [  3:0] s_apb4_pstrb,
-  input  wire [ 31:0] s_apb4_pwdata,
-  output wire [ 31:0] s_apb4_prdata,
-  output wire         s_apb4_pready,
-  output wire         s_apb4_pslverr
+  input  wire [31:0] s_apb4_paddr,
+  input  wire        s_apb4_psel,
+  input  wire        s_apb4_penable,
+  input  wire        s_apb4_pwrite,
+  input  wire [ 3:0] s_apb4_pstrb,
+  input  wire [31:0] s_apb4_pwdata,
+  output wire [31:0] s_apb4_prdata,
+  output wire        s_apb4_pready,
+  output wire        s_apb4_pslverr
 );
 
+  // Route the packaged pins to the corresponding core ports.
   peripheral_gpio_apb4 #(
     .PADDR_SIZE(32),
     .PDATA_SIZE(32)
   ) u_peripheral (
-    .PADDR                  (s_apb4_paddr),
-    .PRESETn                (PRESETn),
-    .PCLK                   (PCLK),
-    .PSEL                   (s_apb4_psel),
-    .PENABLE                (s_apb4_penable),
-    .PWRITE                 (s_apb4_pwrite),
-    .PSTRB                  (s_apb4_pstrb),
-    .PWDATA                 (s_apb4_pwdata),
-    .PRDATA                 (s_apb4_prdata),
-    .PREADY                 (s_apb4_pready),
-    .PSLVERR                (s_apb4_pslverr),
-    .irq_o                  (irq_o),
-    .gpio_i                 (gpio_i),
-    .gpio_o                 (gpio_o),
-    .gpio_oe                (gpio_oe)
+    .paddr  (s_apb4_paddr),
+    .presetn(presetn),
+    .pclk   (pclk),
+    .psel   (s_apb4_psel),
+    .penable(s_apb4_penable),
+    .pwrite (s_apb4_pwrite),
+    .pstrb  (s_apb4_pstrb),
+    .pwdata (s_apb4_pwdata),
+    .prdata (s_apb4_prdata),
+    .pready (s_apb4_pready),
+    .pslverr(s_apb4_pslverr),
+    .irq_o  (irq_o),
+    .gpio_i (gpio_i),
+    .gpio_o (gpio_o),
+    .gpio_oe(gpio_oe)
   );
 
 endmodule

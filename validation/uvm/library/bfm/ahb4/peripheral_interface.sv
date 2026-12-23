@@ -38,9 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share AHB-Lite timing and transfer signals between the testbench and the AHB-Lite slave model.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic hclk
 );
+
+  // AHB-Lite transfer signals.
   logic        hresetn;
   logic        hsel;
   logic [31:0] haddr;

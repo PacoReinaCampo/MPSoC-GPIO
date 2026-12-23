@@ -38,21 +38,28 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture Wishbone transfers and forward observations to the scoreboard.
 class peripheral_monitor;
+
+  // Observed interface and destination for sampled transfers.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard, virtual peripheral_design_if vif);
+  // Bind the sampled interface and observation mailbox.
+  function new(input mailbox#(peripheral_transaction) monitor_to_scoreboard,  // Transactions for checking.
+               input virtual peripheral_design_if vif);  // Shared bus interface.
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    this.vif = vif;
+    this.vif                   = vif;
   endfunction
 
+  // Publish observed bus activity for independent checking.
   task run();
+    // Capture the transfer fields needed to reconstruct a transaction.
     peripheral_transaction obs;
     forever begin
       @(posedge vif.wb_clk_i);
       if (!vif.wb_rst_i && vif.wb_cyc_i && vif.wb_stb_i && (vif.wb_ack_o || vif.wb_err_o)) begin
-        obs = new();
+        obs          = new();
         obs.addr     = vif.wb_adr_i;
         obs.is_write = vif.wb_we_i;
         obs.strb     = vif.wb_sel_i;

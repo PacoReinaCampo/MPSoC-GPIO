@@ -39,117 +39,218 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use std.env.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use std.env.all;
+
 library osvvm;
-use osvvm.CoveragePkg.all;
-use work.peripheral_apb4_pkg.all;
-use work.peripheral_osvvm_design_pkg.all;
-use work.peripheral_osvvm_model_pkg.all;
+  use osvvm.CoveragePkg.all;
+  use work.peripheral_apb4_pkg.all;
+  use work.peripheral_osvvm_design_pkg.all;
+  use work.peripheral_osvvm_model_pkg.all;
 
-entity peripheral_osvvm_testbench is
-end entity peripheral_osvvm_testbench;
+-- Compare the APB4 GPIO controller with its reference on the same stimulus.
 
-architecture test of peripheral_osvvm_testbench is
-  signal pclk    : std_logic := '0';
-  signal presetn : std_logic := '0';
-  signal psel    : std_logic := '0';
-  signal penable : std_logic := '0';
-  signal paddr   : std_logic_vector(PADDR_SIZE-1 downto 0) := (others => '0');
-  signal pwrite  : std_logic := '0';
-  signal pstrb   : std_logic_vector(PSTRB_SIZE-1 downto 0) := (others => '0');
-  signal pwdata  : std_logic_vector(PDATA_SIZE-1 downto 0) := (others => '0');
-  signal gpio_i  : std_logic_vector(PDATA_SIZE-1 downto 0) := (others => '0');
+entity peripheral_osvvm_tb is
+end entity peripheral_osvvm_tb;
 
-  signal prdata_dut, prdata_ref   : std_logic_vector(PDATA_SIZE-1 downto 0);
-  signal pready_dut, pready_ref   : std_logic;
-  signal pslverr_dut, pslverr_ref : std_logic;
-  signal irq_dut, irq_ref         : std_logic;
-  signal gpio_o_dut, gpio_o_ref   : std_logic_vector(PDATA_SIZE-1 downto 0);
-  signal gpio_oe_dut, gpio_oe_ref : std_logic_vector(PDATA_SIZE-1 downto 0);
+-- Drive common inputs and check both sets of responses.
+
+architecture test of peripheral_osvvm_tb is
+
+  -- Common APB4 stimulus for both instances.
+  signal pclk    : std_logic                                 := '0';
+  signal presetn : std_logic                                 := '0';
+  signal psel    : std_logic                                 := '0';
+  signal penable : std_logic                                 := '0';
+  signal paddr   : std_logic_vector(PADDR_SIZE - 1 downto 0) := (others => '0');
+  signal pwrite  : std_logic                                 := '0';
+  signal pstrb   : std_logic_vector(PSTRB_SIZE - 1 downto 0) := (others => '0');
+  signal pwdata  : std_logic_vector(PDATA_SIZE - 1 downto 0) := (others => '0');
+  signal gpio_i  : std_logic_vector(PDATA_SIZE - 1 downto 0) := (others => '0');
+
+  -- Paired design and reference outputs for comparison.
+  signal prdata_dut  : std_logic_vector(PDATA_SIZE - 1 downto 0);
+  signal prdata_ref  : std_logic_vector(PDATA_SIZE - 1 downto 0);
+  signal pready_dut  : std_logic;
+  signal pready_ref  : std_logic;
+  signal pslverr_dut : std_logic;
+  signal pslverr_ref : std_logic;
+  signal irq_dut     : std_logic;
+  signal irq_ref     : std_logic;
+  signal gpio_o_dut  : std_logic_vector(PDATA_SIZE - 1 downto 0);
+  signal gpio_o_ref  : std_logic_vector(PDATA_SIZE - 1 downto 0);
+  signal gpio_oe_dut : std_logic_vector(PDATA_SIZE - 1 downto 0);
+  signal gpio_oe_ref : std_logic_vector(PDATA_SIZE - 1 downto 0);
+
 begin
+
   pclk <= not pclk after 5 ns;
 
-  dut : entity work.peripheral_osvvm_design
+  -- Connect the design under test to the bus signals.
+  u_dut : entity work.peripheral_osvvm_design
     port map (
-      pclk => pclk, presetn => presetn, psel => psel, penable => penable,
-      paddr => paddr, pwrite => pwrite, pstrb => pstrb, pwdata => pwdata,
-      prdata => prdata_dut, pready => pready_dut, pslverr => pslverr_dut,
-      irq_o => irq_dut, gpio_i => gpio_i, gpio_o => gpio_o_dut, gpio_oe => gpio_oe_dut
+      pclk    => pclk,
+      presetn => presetn,
+      psel    => psel,
+      penable => penable,
+      paddr   => paddr,
+      pwrite  => pwrite,
+      pstrb   => pstrb,
+      pwdata  => pwdata,
+      prdata  => prdata_dut,
+      pready  => pready_dut,
+      pslverr => pslverr_dut,
+      irq_o   => irq_dut,
+      gpio_i  => gpio_i,
+      gpio_o  => gpio_o_dut,
+      gpio_oe => gpio_oe_dut
     );
 
-  model : entity work.peripheral_osvvm_model
+  -- Drive the reference with the same inputs as the design under test.
+  u_model : entity work.peripheral_osvvm_model
     port map (
-      pclk => pclk, presetn => presetn, psel => psel, penable => penable,
-      paddr => paddr, pwrite => pwrite, pstrb => pstrb, pwdata => pwdata,
-      prdata => prdata_ref, pready => pready_ref, pslverr => pslverr_ref,
-      irq_o => irq_ref, gpio_i => gpio_i, gpio_o => gpio_o_ref, gpio_oe => gpio_oe_ref
+      pclk    => pclk,
+      presetn => presetn,
+      psel    => psel,
+      penable => penable,
+      paddr   => paddr,
+      pwrite  => pwrite,
+      pstrb   => pstrb,
+      pwdata  => pwdata,
+      prdata  => prdata_ref,
+      pready  => pready_ref,
+      pslverr => pslverr_ref,
+      irq_o   => irq_ref,
+      gpio_i  => gpio_i,
+      gpio_o  => gpio_o_ref,
+      gpio_oe => gpio_oe_ref
     );
 
-  stimulus : process
+  -- Reset both instances and exercise the APB4 interface.
+  p_stimulus : process
+
+    -- Coverage counters for this test sequence.
     variable cov : bus_cov_bins_t := init_bus_cov;
+    -- Hold the bus in reset before the first transfer.
+
     procedure reset_bus is
     begin
-      presetn <= '0'; psel <= '0'; penable <= '0'; pwrite <= '0';
-      paddr <= (others => '0'); pwdata <= (others => '0'); pstrb <= (others => '0');
-      gpio_i <= (others => '0');
+
+      presetn <= '0';
+      psel    <= '0';
+      penable <= '0';
+      pwrite  <= '0';
+      paddr   <= (others => '0');
+      pwdata  <= (others => '0');
+      pstrb   <= (others => '0');
+      gpio_i  <= (others => '0');
       wait until falling_edge(pclk);
       wait until falling_edge(pclk);
       presetn <= '1';
       wait until falling_edge(pclk);
-    end procedure;
 
-    procedure apb_write(
-      constant addr : in std_logic_vector(PADDR_SIZE-1 downto 0);
-      constant strb : in std_logic_vector(PSTRB_SIZE-1 downto 0);
-      constant data : in std_logic_vector(PDATA_SIZE-1 downto 0)
+    end procedure reset_bus;
+
+    -- Perform one APB4 write transfer.
+
+    procedure apb_write (
+      -- Transfer address and transaction parameters.
+      constant ADDR : in std_logic_vector(PADDR_SIZE - 1 downto 0);
+      constant STRB : in std_logic_vector(PSTRB_SIZE - 1 downto 0);
+      constant DATA : in std_logic_vector(PDATA_SIZE - 1 downto 0)
     ) is
     begin
+
       wait until falling_edge(pclk);
-      psel <= '1'; penable <= '0'; pwrite <= '1'; paddr <= addr; pstrb <= strb; pwdata <= data;
+      psel    <= '1';
+      penable <= '0';
+      pwrite  <= '1';
+      paddr   <= ADDR;
+      pstrb   <= STRB;
+      pwdata  <= DATA;
       wait until rising_edge(pclk);
       wait until falling_edge(pclk);
       penable <= '1';
       wait until rising_edge(pclk);
-      assert pready_dut = '1' and pready_ref = '1' report "APB4 pready mismatch" severity failure;
+      -- Check the APB4 PREADY result against the expected response.
+      a_pready : assert pready_dut = '1' and pready_ref = '1'
+        report "APB4 pready mismatch" severity failure;
       wait until falling_edge(pclk);
-      psel <= '0'; penable <= '0'; pwrite <= '0';
-    end procedure;
+      psel    <= '0';
+      penable <= '0';
+      pwrite  <= '0';
 
-    procedure apb_read(
-      constant addr     : in std_logic_vector(PADDR_SIZE-1 downto 0);
-      constant exp_data : in std_logic_vector(PDATA_SIZE-1 downto 0)
+    end procedure apb_write;
+
+    -- Perform one APB4 read and check the returned data.
+
+    procedure apb_read (
+      -- Transfer address and transaction parameters.
+      constant ADDR     : in std_logic_vector(PADDR_SIZE - 1 downto 0);
+      constant EXP_DATA : in std_logic_vector(PDATA_SIZE - 1 downto 0)
     ) is
     begin
+
       wait until falling_edge(pclk);
-      psel <= '1'; penable <= '0'; pwrite <= '0'; paddr <= addr; pstrb <= (others => '0');
+      psel    <= '1';
+      penable <= '0';
+      pwrite  <= '0';
+      paddr   <= ADDR;
+      pstrb   <= (others => '0');
       wait until rising_edge(pclk);
       wait until falling_edge(pclk);
       penable <= '1';
       wait until rising_edge(pclk);
-      assert prdata_dut = exp_data and prdata_ref = exp_data report "APB4 read data mismatch" severity failure;
+      -- Check the APB4 PRDATA result against the expected response.
+      a_prdata : assert prdata_dut = EXP_DATA and prdata_ref = EXP_DATA
+        report "APB4 read data mismatch" severity failure;
       wait until falling_edge(pclk);
-      psel <= '0'; penable <= '0';
-    end procedure;
+      psel    <= '0';
+      penable <= '0';
+
+    end procedure apb_read;
+
   begin
+
     reset_bus;
-    apb_write(x"00000001", "1111", x"0000FFFF");
-    apb_write(x"00000002", "1111", x"12345678");
-    mark_bus_bin(cov, COV_BIN_REG_WRITE);
-    apb_write(x"00000002", "0101", x"00AA00BB");
-    mark_bus_bin(cov, COV_BIN_PART_WRITE);
-    apb_read (x"00000002", x"12AA56BB");
+    apb_write(x"00000001",
+              "1111",
+              x"0000FFFF");
+    apb_write(x"00000002",
+              "1111",
+              x"12345678");
+    mark_bus_bin(cov,
+                 COV_BIN_REG_WRITE);
+    apb_write(x"00000002",
+              "0101",
+              x"00AA00BB");
+    mark_bus_bin(cov,
+                 COV_BIN_PART_WRITE);
+    apb_read (x"00000002",
+              x"12AA56BB");
     gpio_i <= x"A5A55A5A";
+
     for k in 0 to 4 loop wait until rising_edge(pclk); end loop;
-    apb_read (x"00000003", x"A5A55A5A");
-    assert gpio_o_dut = gpio_o_ref and gpio_oe_dut = gpio_oe_ref report "APB4 GPIO pin mismatch" severity failure;
-    mark_bus_bin(cov, COV_BIN_GPIO_IO);
-    apb_read (x"0000000F", x"00000000");
-    mark_bus_bin(cov, COV_BIN_CORNER);
-    assert all_bus_bins_covered(cov) report "OSVVM APB4 GPIO coverage incomplete" severity failure;
+
+    apb_read (x"00000003",
+              x"A5A55A5A");
+    -- Compare both pin values and output enables.
+    a_gpio_o : assert gpio_o_dut = gpio_o_ref and gpio_oe_dut = gpio_oe_ref
+      report "APB4 GPIO pin mismatch" severity failure;
+    mark_bus_bin(cov,
+                 COV_BIN_GPIO_IO);
+    apb_read (x"0000000F",
+              x"00000000");
+    mark_bus_bin(cov,
+                 COV_BIN_CORNER);
+    -- Every required coverage bin must have at least one hit.
+    a_bus_coverage : assert all_bus_bins_covered(cov)
+      report "OSVVM APB4 GPIO coverage incomplete" severity failure;
     report "Peripheral osvvm APB4 GPIO PASS" severity note;
     finish;
     wait;
-  end process;
+
+  end process p_stimulus;
+
 end architecture test;

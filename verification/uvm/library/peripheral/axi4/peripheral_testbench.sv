@@ -43,64 +43,75 @@ import uvm_pkg::*;
 
 `include "peripheral_model.sv"
 
-module peripheral_uvm_testbench;
+// Connect the AXI4 GPIO to the test interface and simulation clock.
+module peripheral_uvm_tb;
+
+  // The two-state clock starts low.
   bit aclk;
-  always #5 aclk = ~aclk;
 
-  peripheral_design_if vif (aclk);
+  // Toggle every five simulation time units for a ten-unit clock period.
+  always begin : p_bus_clock
+    #5 aclk = ~aclk;
+  end
 
-  peripheral_design dut (
-    .aclk     (vif.aclk),
-    .aresetn  (vif.aresetn),
-    .awid     (vif.awid),
-    .awaddr   (vif.awaddr),
-    .awlen    (vif.awlen),
-    .awsize   (vif.awsize),
-    .awburst  (vif.awburst),
-    .awlock   (vif.awlock),
-    .awcache  (vif.awcache),
-    .awprot   (vif.awprot),
-    .awqos    (vif.awqos),
-    .awregion (vif.awregion),
-    .awvalid  (vif.awvalid),
-    .awready  (vif.awready),
-    .wdata    (vif.wdata),
-    .wstrb    (vif.wstrb),
-    .wlast    (vif.wlast),
-    .wvalid   (vif.wvalid),
-    .wready   (vif.wready),
-    .bid      (vif.bid),
-    .bresp    (vif.bresp),
-    .bvalid   (vif.bvalid),
-    .bready   (vif.bready),
-    .arid     (vif.arid),
-    .araddr   (vif.araddr),
-    .arlen    (vif.arlen),
-    .arsize   (vif.arsize),
-    .arburst  (vif.arburst),
-    .arlock   (vif.arlock),
-    .arcache  (vif.arcache),
-    .arprot   (vif.arprot),
-    .arqos    (vif.arqos),
-    .arregion (vif.arregion),
-    .arvalid  (vif.arvalid),
-    .arready  (vif.arready),
-    .rid      (vif.rid),
-    .rdata    (vif.rdata),
-    .rresp    (vif.rresp),
-    .rlast    (vif.rlast),
-    .rvalid   (vif.rvalid),
-    .rready   (vif.rready),
-    .irq_o    (vif.irq_o),
-    .gpio_i   (vif.gpio_i),
-    .gpio_o   (vif.gpio_o),
-    .gpio_oe  (vif.gpio_oe)
+  // Distribute the generated clock to the shared bus interface.
+  peripheral_design_if u_bus (aclk);
+
+  // Connect the AXI4 GPIO to the test signals.
+  peripheral_design u_design (
+    .aclk    (u_bus.aclk),
+    .aresetn (u_bus.aresetn),
+    .awid    (u_bus.awid),
+    .awaddr  (u_bus.awaddr),
+    .awlen   (u_bus.awlen),
+    .awsize  (u_bus.awsize),
+    .awburst (u_bus.awburst),
+    .awlock  (u_bus.awlock),
+    .awcache (u_bus.awcache),
+    .awprot  (u_bus.awprot),
+    .awqos   (u_bus.awqos),
+    .awregion(u_bus.awregion),
+    .awvalid (u_bus.awvalid),
+    .awready (u_bus.awready),
+    .wdata   (u_bus.wdata),
+    .wstrb   (u_bus.wstrb),
+    .wlast   (u_bus.wlast),
+    .wvalid  (u_bus.wvalid),
+    .wready  (u_bus.wready),
+    .bid     (u_bus.bid),
+    .bresp   (u_bus.bresp),
+    .bvalid  (u_bus.bvalid),
+    .bready  (u_bus.bready),
+    .arid    (u_bus.arid),
+    .araddr  (u_bus.araddr),
+    .arlen   (u_bus.arlen),
+    .arsize  (u_bus.arsize),
+    .arburst (u_bus.arburst),
+    .arlock  (u_bus.arlock),
+    .arcache (u_bus.arcache),
+    .arprot  (u_bus.arprot),
+    .arqos   (u_bus.arqos),
+    .arregion(u_bus.arregion),
+    .arvalid (u_bus.arvalid),
+    .arready (u_bus.arready),
+    .rid     (u_bus.rid),
+    .rdata   (u_bus.rdata),
+    .rresp   (u_bus.rresp),
+    .rlast   (u_bus.rlast),
+    .rvalid  (u_bus.rvalid),
+    .rready  (u_bus.rready),
+    .irq_o   (u_bus.irq_o),
+    .gpio_i  (u_bus.gpio_i),
+    .gpio_o  (u_bus.gpio_o),
+    .gpio_oe (u_bus.gpio_oe)
   );
 
-  initial begin
-    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", vif);
+  // Publish the bus interface before UVM builds the test hierarchy.
+  initial begin : p_uvm_test
+    // Publish the concrete interface instance under the key used by the driver and monitor.
+    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", u_bus);
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_uvm_testbench);
+    $dumpvars(0, peripheral_uvm_tb);
     run_test("peripheral_uvm_test");
   end
 endmodule

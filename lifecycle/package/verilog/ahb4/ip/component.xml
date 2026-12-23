@@ -130,7 +130,7 @@
             <spirit:name>RST</spirit:name>
           </spirit:logicalPort>
           <spirit:physicalPort>
-            <spirit:name>HRESETn</spirit:name>
+            <spirit:name>hresetn</spirit:name>
           </spirit:physicalPort>
         </spirit:portMap>
       </spirit:portMaps>
@@ -152,7 +152,7 @@
             <spirit:name>CLK</spirit:name>
           </spirit:logicalPort>
           <spirit:physicalPort>
-            <spirit:name>HCLK</spirit:name>
+            <spirit:name>hclk</spirit:name>
           </spirit:physicalPort>
         </spirit:portMap>
       </spirit:portMaps>
@@ -193,7 +193,7 @@
         <spirit:parameters>
           <spirit:parameter>
             <spirit:name>viewChecksum</spirit:name>
-            <spirit:value>c1f3705b</spirit:value>
+            <spirit:value>1a65981d</spirit:value>
           </spirit:parameter>
         </spirit:parameters>
       </spirit:view>
@@ -209,7 +209,7 @@
         <spirit:parameters>
           <spirit:parameter>
             <spirit:name>viewChecksum</spirit:name>
-            <spirit:value>c1f3705b</spirit:value>
+            <spirit:value>1a65981d</spirit:value>
           </spirit:parameter>
         </spirit:parameters>
       </spirit:view>
@@ -230,7 +230,7 @@
     </spirit:views>
     <spirit:ports>
       <spirit:port>
-        <spirit:name>HRESETn</spirit:name>
+        <spirit:name>hresetn</spirit:name>
         <spirit:wire>
           <spirit:direction>in</spirit:direction>
           <spirit:wireTypeDefs>
@@ -243,7 +243,7 @@
         </spirit:wire>
       </spirit:port>
       <spirit:port>
-        <spirit:name>HCLK</spirit:name>
+        <spirit:name>hclk</spirit:name>
         <spirit:wire>
           <spirit:direction>in</spirit:direction>
           <spirit:wireTypeDefs>
@@ -532,7 +532,7 @@
       <spirit:file>
         <spirit:name>src/peripheral_gpio_ahb4_verilog.v</spirit:name>
         <spirit:fileType>verilogSource</spirit:fileType>
-        <spirit:userFileType>CHECKSUM_d8801a68</spirit:userFileType>
+        <spirit:userFileType>CHECKSUM_eeb263d5</spirit:userFileType>
       </spirit:file>
     </spirit:fileSet>
     <spirit:fileSet>
@@ -597,10 +597,10 @@
     </xilinx:coreExtensions>
     <xilinx:packagingInfo>
       <xilinx:xilinxVersion>2022.2</xilinx:xilinxVersion>
-      <xilinx:checksum xilinx:scope="busInterfaces" xilinx:value="d7df367f"/>
+      <xilinx:checksum xilinx:scope="busInterfaces" xilinx:value="4b9d8c10"/>
       <xilinx:checksum xilinx:scope="memoryMaps" xilinx:value="4ee5bc7d"/>
-      <xilinx:checksum xilinx:scope="fileGroups" xilinx:value="f292ecd7"/>
-      <xilinx:checksum xilinx:scope="ports" xilinx:value="898ee86b"/>
+      <xilinx:checksum xilinx:scope="fileGroups" xilinx:value="1ecfacbb"/>
+      <xilinx:checksum xilinx:scope="ports" xilinx:value="02df3bb3"/>
       <xilinx:checksum xilinx:scope="parameters" xilinx:value="5032d132"/>
     </xilinx:packagingInfo>
   </spirit:vendorExtensions>

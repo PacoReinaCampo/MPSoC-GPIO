@@ -38,16 +38,18 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Carry Backbone address, data and transfer status between test components.
 class peripheral_transaction;
-  rand bit            is_write;
-  rand logic [13:0] addr;
-  rand logic [15:0] wdata;
-  rand logic [ 1:0] strb;
-  logic      [15:0] rdata;
-  bit                 err;
+  rand bit          is_write;  // Select write or read operation.
+  rand logic [13:0] addr;  // Backbone target address.
+  rand logic [15:0] wdata;  // Data sent on writes.
+  rand logic [ 1:0] strb;  // Byte enables for the write payload.
+  logic      [15:0] rdata;  // Data sampled on reads.
+  bit               err;  // Error status from the response.
 
-  function void display(string tag = "");
-    $display("[%s] wr=%0b addr=%h strb=%b wdata=%h rdata=%h err=%0b",
-             tag, is_write, addr, strb, wdata, rdata, err);
+  // Print request and response fields with the caller-supplied tag.
+  function void display(
+    /* Diagnostic prefix. */ string tag = "");
+    $display("[%s] wr=%0b addr=%h strb=%b wdata=%h rdata=%h err=%0b", tag, is_write, addr, strb, wdata, rdata, err);
   endfunction
 endclass

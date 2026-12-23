@@ -38,9 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share Backbone timing and transfer signals between the testbench and the Backbone slave model.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic mclk
 );
+
+  // Backbone transfer signals.
   logic                     puc_rst;
   logic [BB_ADDR_WIDTH-1:0] per_addr;
   logic [BB_DATA_WIDTH-1:0] per_din;

@@ -40,9 +40,13 @@
 
 import peripheral_wb_pkg::*;
 
+// Share Wishbone timing and transfer signals between the testbench and the Wishbone GPIO.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic wb_clk_i
 );
+
+  // Wishbone transfer signals.
   logic        wb_rst_i;
   logic        wb_cyc_i;
   logic [ 7:0] wb_adr_i;
@@ -59,6 +63,7 @@ interface peripheral_design_if (
   logic [31:0] ext_pad_o;
   logic [31:0] ext_padoe_o;
 
+  // Set idle bus values and hold reset across clock edges.
   task automatic reset_bus;
     wb_rst_i  = 1'b1;
     wb_cyc_i  = 1'b0;
@@ -74,7 +79,11 @@ interface peripheral_design_if (
     @(negedge wb_clk_i);
   endtask
 
-  task automatic write_transfer(input logic [7:0] addr, input logic [3:0] sel, input logic [31:0] data, input logic exp_err);
+  // Issue a write using the Wishbone transfer timing.
+  task automatic write_transfer(input logic [7:0] addr,  // Bus address.
+                                input logic [3:0] sel,  // Selected byte lanes.
+                                input logic [31:0] data,  // Write data.
+                                input logic exp_err);  // Expected error flag.
     @(negedge wb_clk_i);
     wb_adr_i = addr;
     wb_dat_i = data;
@@ -84,15 +93,18 @@ interface peripheral_design_if (
     wb_stb_i = 1'b1;
     @(posedge wb_clk_i);
     while (!wb_ack_o && !wb_err_o) @(posedge wb_clk_i);
-    if (wb_err_o !== exp_err)
-      $fatal(1, "WB GPIO write at %h got err=%b, expected %b", addr, wb_err_o, exp_err);
+    if (wb_err_o !== exp_err) $fatal(1, "WB GPIO write at %h got err=%b, expected %b", addr, wb_err_o, exp_err);
     @(negedge wb_clk_i);
     wb_cyc_i = 1'b0;
     wb_stb_i = 1'b0;
     wb_we_i  = READING;
   endtask
 
-  task automatic read_transfer(input logic [7:0] addr, input logic [3:0] sel, input logic [31:0] expected, input logic exp_err);
+  // Check the Wishbone readback against the expected data.
+  task automatic read_transfer(input logic [7:0] addr,  // Bus address.
+                               input logic [3:0] sel,  // Selected byte lanes.
+                               input logic [31:0] expected,  // Expected read data.
+                               input logic exp_err);  // Expected error flag.
     @(negedge wb_clk_i);
     wb_adr_i = addr;
     wb_dat_i = 32'h0;
@@ -103,24 +115,31 @@ interface peripheral_design_if (
     @(posedge wb_clk_i);
     while (!wb_ack_o && !wb_err_o) @(posedge wb_clk_i);
     if (wb_err_o !== exp_err || (!exp_err && wb_dat_o !== expected))
-      $fatal(1, "WB GPIO read at %h returned %h (err=%b), expected %h (err=%b)", addr, wb_dat_o, wb_err_o, expected, exp_err);
+      $fatal(
+        1, "WB GPIO read at %h returned %h (err=%b), expected %h (err=%b)", addr, wb_dat_o, wb_err_o, expected, exp_err
+      );
     @(negedge wb_clk_i);
     wb_cyc_i = 1'b0;
     wb_stb_i = 1'b0;
   endtask
 
+  // Reset the Wishbone GPIO and execute the directed transfer checks.
   task automatic run;
-    reset_bus();
+    // Complete reset before starting directed accesses.
+    begin : blk_bus_reset
+      reset_bus();  // Drive the idle bus values during reset.
+    end
+
     write_transfer(8'h08, 4'b1111, 32'h0000_FFFF, 1'b0);
     write_transfer(8'h04, 4'b1111, 32'h1234_5678, 1'b0);
-    read_transfer (8'h08, 4'b1111, 32'h0000_FFFF, 1'b0);
-    read_transfer (8'h04, 4'b1111, 32'h1234_5678, 1'b0);
+    read_transfer(8'h08, 4'b1111, 32'h0000_FFFF, 1'b0);
+    read_transfer(8'h04, 4'b1111, 32'h1234_5678, 1'b0);
     if (ext_pad_o !== 32'h1234_5678 || ext_padoe_o !== 32'h0000_FFFF)
       $fatal(1, "WB GPIO pin mismatch: ext_pad_o=%h ext_padoe_o=%h", ext_pad_o, ext_padoe_o);
     ext_pad_i = 32'hA5A5_5A5A;
     repeat (2) @(posedge wb_clk_i);
-    read_transfer (8'h00, 4'b1111, 32'hA5A5_5A5A, 1'b0);
+    read_transfer(8'h00, 4'b1111, 32'hA5A5_5A5A, 1'b0);
     // Non-32-bit select generates wb_err_o
-    read_transfer (8'h04, 4'b0001, 32'h0000_0000, 1'b1);
+    read_transfer(8'h04, 4'b0001, 32'h0000_0000, 1'b1);
   endtask
 endinterface

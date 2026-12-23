@@ -38,21 +38,28 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture AXI4 transfers and forward observations to the scoreboard.
 class peripheral_monitor;
+
+  // Observed interface and destination for sampled transfers.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard, virtual peripheral_design_if vif);
+  // Bind the sampled interface and observation mailbox.
+  function new(input mailbox#(peripheral_transaction) monitor_to_scoreboard,  // Transactions for checking.
+               input virtual peripheral_design_if vif);  // Shared bus interface.
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    this.vif = vif;
+    this.vif                   = vif;
   endfunction
 
+  // Publish observed bus activity for independent checking.
   task run();
+    // Capture the transfer fields needed to reconstruct a transaction.
     peripheral_transaction tr;
     forever begin
       @(posedge vif.aclk);
       if (vif.aresetn && vif.awvalid && vif.awready) begin
-        tr = new();
+        tr          = new();
         tr.is_write = 1'b1;
         tr.addr     = vif.awaddr;
         do @(posedge vif.aclk); while (!(vif.wvalid && vif.wready));
@@ -63,7 +70,7 @@ class peripheral_monitor;
         tr.err   = (vif.bresp != AXI_RESPONSE_OKAY);
         monitor_to_scoreboard.put(tr);
       end else if (vif.aresetn && vif.arvalid && vif.arready) begin
-        tr = new();
+        tr          = new();
         tr.is_write = 1'b0;
         tr.addr     = vif.araddr;
         tr.strb     = 4'b0000;

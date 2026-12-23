@@ -98,7 +98,7 @@
             <spirit:name>RST</spirit:name>
           </spirit:logicalPort>
           <spirit:physicalPort>
-            <spirit:name>PRESETn</spirit:name>
+            <spirit:name>presetn</spirit:name>
           </spirit:physicalPort>
         </spirit:portMap>
       </spirit:portMaps>
@@ -120,7 +120,7 @@
             <spirit:name>CLK</spirit:name>
           </spirit:logicalPort>
           <spirit:physicalPort>
-            <spirit:name>PCLK</spirit:name>
+            <spirit:name>pclk</spirit:name>
           </spirit:physicalPort>
         </spirit:portMap>
       </spirit:portMaps>
@@ -161,7 +161,7 @@
         <spirit:parameters>
           <spirit:parameter>
             <spirit:name>viewChecksum</spirit:name>
-            <spirit:value>dc7f60b6</spirit:value>
+            <spirit:value>72b49eaf</spirit:value>
           </spirit:parameter>
         </spirit:parameters>
       </spirit:view>
@@ -177,7 +177,7 @@
         <spirit:parameters>
           <spirit:parameter>
             <spirit:name>viewChecksum</spirit:name>
-            <spirit:value>dc7f60b6</spirit:value>
+            <spirit:value>72b49eaf</spirit:value>
           </spirit:parameter>
         </spirit:parameters>
       </spirit:view>
@@ -198,7 +198,7 @@
     </spirit:views>
     <spirit:ports>
       <spirit:port>
-        <spirit:name>PRESETn</spirit:name>
+        <spirit:name>presetn</spirit:name>
         <spirit:wire>
           <spirit:direction>in</spirit:direction>
           <spirit:wireTypeDefs>
@@ -211,7 +211,7 @@
         </spirit:wire>
       </spirit:port>
       <spirit:port>
-        <spirit:name>PCLK</spirit:name>
+        <spirit:name>pclk</spirit:name>
         <spirit:wire>
           <spirit:direction>in</spirit:direction>
           <spirit:wireTypeDefs>
@@ -432,7 +432,7 @@
       <spirit:file>
         <spirit:name>src/peripheral_gpio_apb4_verilog.v</spirit:name>
         <spirit:fileType>verilogSource</spirit:fileType>
-        <spirit:userFileType>CHECKSUM_311c7b61</spirit:userFileType>
+        <spirit:userFileType>CHECKSUM_e74e67e1</spirit:userFileType>
       </spirit:file>
     </spirit:fileSet>
     <spirit:fileSet>
@@ -493,10 +493,10 @@
     </xilinx:coreExtensions>
     <xilinx:packagingInfo>
       <xilinx:xilinxVersion>2022.2</xilinx:xilinxVersion>
-      <xilinx:checksum xilinx:scope="busInterfaces" xilinx:value="fb656b5f"/>
+      <xilinx:checksum xilinx:scope="busInterfaces" xilinx:value="6727d130"/>
       <xilinx:checksum xilinx:scope="memoryMaps" xilinx:value="063d5ea3"/>
-      <xilinx:checksum xilinx:scope="fileGroups" xilinx:value="0ff12516"/>
-      <xilinx:checksum xilinx:scope="ports" xilinx:value="c3540436"/>
+      <xilinx:checksum xilinx:scope="fileGroups" xilinx:value="4effdc79"/>
+      <xilinx:checksum xilinx:scope="ports" xilinx:value="34bdbb79"/>
       <xilinx:checksum xilinx:scope="parameters" xilinx:value="1ccf4bdf"/>
     </xilinx:packagingInfo>
   </spirit:vendorExtensions>

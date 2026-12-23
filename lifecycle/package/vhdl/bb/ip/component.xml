@@ -116,7 +116,7 @@
         <spirit:parameters>
           <spirit:parameter>
             <spirit:name>viewChecksum</spirit:name>
-            <spirit:value>dd97413e</spirit:value>
+            <spirit:value>070d4b31</spirit:value>
           </spirit:parameter>
         </spirit:parameters>
       </spirit:view>
@@ -132,7 +132,7 @@
         <spirit:parameters>
           <spirit:parameter>
             <spirit:name>viewChecksum</spirit:name>
-            <spirit:value>dd97413e</spirit:value>
+            <spirit:value>070d4b31</spirit:value>
           </spirit:parameter>
         </spirit:parameters>
       </spirit:view>
@@ -739,7 +739,7 @@
       <spirit:file>
         <spirit:name>src/peripheral_gpio_bb_vhdl.vhd</spirit:name>
         <spirit:userFileType>vhdlSource-2008</spirit:userFileType>
-        <spirit:userFileType>CHECKSUM_467f5124</spirit:userFileType>
+        <spirit:userFileType>CHECKSUM_8ce66561</spirit:userFileType>
       </spirit:file>
     </spirit:fileSet>
     <spirit:fileSet>
@@ -801,7 +801,7 @@
     <xilinx:packagingInfo>
       <xilinx:xilinxVersion>2022.2</xilinx:xilinxVersion>
       <xilinx:checksum xilinx:scope="busInterfaces" xilinx:value="1fbd8124"/>
-      <xilinx:checksum xilinx:scope="fileGroups" xilinx:value="93b2fecc"/>
+      <xilinx:checksum xilinx:scope="fileGroups" xilinx:value="535f4503"/>
       <xilinx:checksum xilinx:scope="ports" xilinx:value="fc27edca"/>
       <xilinx:checksum xilinx:scope="parameters" xilinx:value="8b03fe8c"/>
     </xilinx:packagingInfo>

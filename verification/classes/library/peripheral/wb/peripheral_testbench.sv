@@ -42,35 +42,46 @@
 
 import peripheral_wb_pkg::*;
 
-module peripheral_testbench;
+// Connect the Wishbone GPIO to the test interface and simulation clock.
+module peripheral_tb;
+
+  // The two-state clock starts low.
   bit wb_clk_i;
-  always #5 wb_clk_i = ~wb_clk_i;
 
-  peripheral_design_if vif (wb_clk_i);
+  // Toggle every five simulation time units for a ten-unit clock period.
+  always begin : p_bus_clock
+    #5 wb_clk_i = ~wb_clk_i;
+  end
 
-  peripheral_design dut (
-    .wb_clk_i    (vif.wb_clk_i),
-    .wb_rst_i    (vif.wb_rst_i),
-    .wb_cyc_i    (vif.wb_cyc_i),
-    .wb_adr_i    (vif.wb_adr_i),
-    .wb_dat_i    (vif.wb_dat_i),
-    .wb_sel_i    (vif.wb_sel_i),
-    .wb_we_i     (vif.wb_we_i),
-    .wb_stb_i    (vif.wb_stb_i),
-    .wb_dat_o    (vif.wb_dat_o),
-    .wb_ack_o    (vif.wb_ack_o),
-    .wb_err_o    (vif.wb_err_o),
-    .wb_inta_o   (vif.wb_inta_o),
-    .aux_i       (vif.aux_i),
-    .ext_pad_i   (vif.ext_pad_i),
-    .ext_pad_o   (vif.ext_pad_o),
-    .ext_padoe_o (vif.ext_padoe_o)
+  // Distribute the generated clock to the shared bus interface.
+  peripheral_design_if u_bus (wb_clk_i);
+
+  // Connect the Wishbone GPIO to the test signals.
+  peripheral_design u_design (
+    .wb_clk_i   (u_bus.wb_clk_i),
+    .wb_rst_i   (u_bus.wb_rst_i),
+    .wb_cyc_i   (u_bus.wb_cyc_i),
+    .wb_adr_i   (u_bus.wb_adr_i),
+    .wb_dat_i   (u_bus.wb_dat_i),
+    .wb_sel_i   (u_bus.wb_sel_i),
+    .wb_we_i    (u_bus.wb_we_i),
+    .wb_stb_i   (u_bus.wb_stb_i),
+    .wb_dat_o   (u_bus.wb_dat_o),
+    .wb_ack_o   (u_bus.wb_ack_o),
+    .wb_err_o   (u_bus.wb_err_o),
+    .wb_inta_o  (u_bus.wb_inta_o),
+    .aux_i      (u_bus.aux_i),
+    .ext_pad_i  (u_bus.ext_pad_i),
+    .ext_pad_o  (u_bus.ext_pad_o),
+    .ext_padoe_o(u_bus.ext_padoe_o)
   );
 
-  peripheral_test t1 (vif);
+  // Give the test access to the same interface as the device.
+  peripheral_test u_test (u_bus);
 
-  initial begin
+  // Record the complete testbench hierarchy in the VCD trace.
+  initial begin : p_wave_dump
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

@@ -42,34 +42,44 @@
 
 import peripheral_apb4_pkg::*;
 
-module peripheral_testbench;
+// Connect the APB4 GPIO to the test interface and simulation clock.
+module peripheral_tb;
+
+  // The two-state clock starts low.
   bit pclk;
-  always #5 pclk = ~pclk;
 
-  peripheral_design_if vif (pclk);
+  // Toggle every five simulation time units for a ten-unit clock period.
+  always begin : p_bus_clock
+    #5 pclk = ~pclk;
+  end
 
-  peripheral_design dut (
-    .pclk    (vif.pclk),
-    .presetn (vif.presetn),
-    .psel    (vif.psel),
-    .penable (vif.penable),
-    .paddr   (vif.paddr),
-    .pwrite  (vif.pwrite),
-    .pstrb   (vif.pstrb),
-    .pwdata  (vif.pwdata),
-    .prdata  (vif.prdata),
-    .pready  (vif.pready),
-    .pslverr (vif.pslverr),
-    .irq_o   (vif.irq_o),
-    .gpio_i  (vif.gpio_i),
-    .gpio_o  (vif.gpio_o),
-    .gpio_oe (vif.gpio_oe)
+  // Distribute the generated clock to the shared bus interface.
+  peripheral_design_if u_bus (pclk);
+
+  // Connect the APB4 GPIO to the test signals.
+  peripheral_design u_design (
+    .pclk   (u_bus.pclk),
+    .presetn(u_bus.presetn),
+    .psel   (u_bus.psel),
+    .penable(u_bus.penable),
+    .paddr  (u_bus.paddr),
+    .pwrite (u_bus.pwrite),
+    .pstrb  (u_bus.pstrb),
+    .pwdata (u_bus.pwdata),
+    .prdata (u_bus.prdata),
+    .pready (u_bus.pready),
+    .pslverr(u_bus.pslverr),
+    .irq_o  (u_bus.irq_o),
+    .gpio_i (u_bus.gpio_i),
+    .gpio_o (u_bus.gpio_o),
+    .gpio_oe(u_bus.gpio_oe)
   );
 
-  initial begin
+  // Record the bus trace and execute the interface stimulus.
+  initial begin : p_directed_test
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
-    vif.run();
+    $dumpvars(0, peripheral_tb);
+    u_bus.run();
     $display("Peripheral tasks APB4 GPIO PASS");
     $finish;
   end

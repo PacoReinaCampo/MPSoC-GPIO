@@ -38,26 +38,35 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Check APB4 GPIO responses against the state predicted from monitored writes.
 class peripheral_scoreboard;
+
+  // Reference data, comparison counters and monitor connection.
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
-  logic [31:0] golden [0:8];
+  logic [31:0] golden[0:8];
   int compare_cnt;
   int errors;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard);
+  // Initialize the reference model and connect the observation mailbox.
+  function new(
+    /* Transactions for checking. */ mailbox#(peripheral_transaction) monitor_to_scoreboard);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    this.compare_cnt = 0;
-    this.errors      = 0;
+    this.compare_cnt           = 0;
+    this.errors                = 0;
     for (int i = 0; i < 9; i++) golden[i] = '0;
   endfunction
 
+  // Consume monitor observations in order and track comparison errors.
   task run();
+    // Observed transaction and comparison state.
     peripheral_transaction tr;
-    string msg;
+    string                 msg;
     forever begin
       monitor_to_scoreboard.get(tr);
+      // Keep comparison data local to the current transaction.
       begin
-        bit oob;
+        // Resolve the target register or memory address.
+        bit         oob;
         logic [3:0] idx;
         oob = (tr.addr > 32'd8);
         idx = tr.addr[3:0];
@@ -68,10 +77,11 @@ class peripheral_scoreboard;
         end else if (tr.is_write) begin
           if (!oob) begin
             for (int b = 0; b < 4; b++) begin
-              if (tr.strb[b]) golden[idx][8*b +: 8] = tr.wdata[8*b +: 8];
+              if (tr.strb[b]) golden[idx][8*b+:8] = tr.wdata[8*b+:8];
             end
           end
         end else begin
+          // Predicted data for the current read.
           logic [31:0] exp_d;
           exp_d = oob ? 32'h0 : golden[idx];
           if (tr.rdata !== exp_d) begin

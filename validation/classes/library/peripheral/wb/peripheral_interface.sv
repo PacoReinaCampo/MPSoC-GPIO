@@ -38,9 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share Wishbone timing and transfer signals between the testbench and the Wishbone GPIO.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic wb_clk_i
 );
+
+  // Wishbone transfer signals.
   logic        wb_rst_i;
   logic        wb_cyc_i;
   logic [ 7:0] wb_adr_i;

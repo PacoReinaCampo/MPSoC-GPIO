@@ -40,9 +40,13 @@
 
 import peripheral_apb4_pkg::*;
 
+// Share APB4 timing and transfer signals between the testbench and the APB4 slave model.
 interface peripheral_design_if (
+  // Reference clock for bus timing.
   input logic pclk
 );
+
+  // APB4 transfer signals.
   logic                  presetn;
   logic [PADDR_SIZE-1:0] paddr;
   logic [           2:0] pprot;
@@ -55,6 +59,7 @@ interface peripheral_design_if (
   logic [PDATA_SIZE-1:0] prdata;
   logic                  pslverr;
 
+  // Set idle bus values and hold reset across clock edges.
   task automatic reset_bus;
     presetn = 1'b0;
     paddr   = '0;
@@ -69,13 +74,13 @@ interface peripheral_design_if (
     @(negedge pclk);
   endtask
 
-  task automatic access_word(
-    input logic [PADDR_SIZE-1:0] address,
-    input logic [PDATA_SIZE-1:0] value,
-    input logic [PSTRB_SIZE-1:0] strobe,
-    input bit                    write_word,
-    input bit                    expect_err
-  );
+  // Drive a single word access and check its result.
+  task automatic access_word(input logic [PADDR_SIZE-1:0] address,  // Bus address.
+                             input logic [PDATA_SIZE-1:0] value,  // Write data.
+                             input logic [PSTRB_SIZE-1:0] strobe,  // Enabled byte lanes.
+                             input bit write_word,  // Select write or read.
+                             input bit expect_err);  // Expected error flag.
+    // Track response timing and completion.
     int cycles;
     bit responded;
 
@@ -103,8 +108,7 @@ interface peripheral_design_if (
           $fatal(1, "APB4 read at %h returned %h, expected %h", address, prdata, value);
       end
     end
-    if (!responded)
-      $fatal(1, "APB4 access at %h timed out", address);
+    if (!responded) $fatal(1, "APB4 access at %h timed out", address);
 
     @(negedge pclk);
     psel    = 1'b0;
@@ -112,8 +116,13 @@ interface peripheral_design_if (
     @(posedge pclk);
   endtask
 
+  // Reset the APB4 slave model and execute the directed transfer checks.
   task automatic run;
-    reset_bus();
+    // Complete reset before starting directed accesses.
+    begin : blk_bus_reset
+      reset_bus();  // Drive the idle bus values during reset.
+    end
+
     access_word(32'h0000_0004, 32'h1234_5678, 4'b1111, 1'b1, 1'b0);
     access_word(32'h0000_0008, 32'h96a5_5a69, 4'b1111, 1'b1, 1'b0);
     access_word(32'h0000_0004, 32'h1234_5678, 4'b0000, 1'b0, 1'b0);
